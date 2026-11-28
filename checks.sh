@@ -32,8 +32,10 @@
 #                 (tsconfig.app), the vite configs (tsconfig.node and
 #                 tsconfig.electron-node) and the Electron main process,
 #                 preload and shared IPC types (electron/tsconfig.json).
-#                 `npm run build` and upstream's CI check only the first two,
-#                 so an Electron type error showed first in build-mac.sh.
+#                 `npm run build` and the `checks` job of upstream's ci.yml
+#                 check only the first two. `npm run electron:build` (the
+#                 desktop jobs of ci.yml) and build-mac.sh run this root
+#                 `tsc -b` too, but only at the end of a slow build.
 #                 --force, so a tsbuildinfo in node_modules/.tmp never skips a
 #                 project. tsc is the native TypeScript 7 compiler
 #                 (@typescript/native, AGENTS.md).
@@ -318,7 +320,9 @@ state() {
   echo "diff $(git diff HEAD --binary | git hash-object --stdin)"
 }
 written() {
-  find . \( -path ./node_modules -o -path ./.git \) -prune -o -type f -newer "$tmp/marker" -print
+  # By name, so the node_modules and .git of a nested worktree are skipped too;
+  # ./.claude holds other sessions' worktrees, which may change while this runs.
+  find . \( -name node_modules -o -name .git -o -path ./.claude \) -prune -o -type f -newer "$tmp/marker" -print
 }
 
 # ---- the steps ----------------------------------------------------------------

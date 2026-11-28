@@ -198,7 +198,8 @@ cannot weaken the checks it is judged by). It runs: Node against `.nvmrc`,
 `node_modules` against the lockfile, and the `build`/`test`/`lint` script texts
 that it mirrors; a sandbox self-test (a DNS lookup and an internet connect must
 fail, localhost must work); `tsc -b --force` on the root `tsconfig.json` (src,
-the vite configs and `electron/`, which `npm run build` and upstream's CI skip);
+the vite configs and `electron/`; `npm run build` and the `checks` job of
+upstream's CI skip `electron/`, which only `electron:build` checks, late);
 `vite build` (web) into a temp folder; `vitest run` with `CI=true` and `TZ=UTC`,
 which fails on any test that did not run (no skip is allowed; there were 0 on
 2026-11-28) and on a tracked test file that vitest does not include;
@@ -219,10 +220,12 @@ jobs and `npm audit`.
   **Actions ran nothing on this fork through PR #7**: 0 runs from the fork's
   start (2026-11-26) to 2026-11-28 21:03 UTC, with Actions on, `ci.yml` and
   `release.yml` "active", and no `github-actions` check suite on `master`.
-  GitHub keeps the workflows of a new fork off until the owner enables them on
-  the Actions tab, and that block was lifted between 21:03 and 23:27 UTC on
-  2026-11-28: the next push (the review-gate branch) started upstream's
-  `ci.yml`. So upstream's `ci.yml` now runs on every push and PR as well (lint,
+  The block was at the repo level, not in a trigger, and it was lifted between
+  21:03 and 23:27 UTC on 2026-11-28: the next push (the review-gate branch)
+  started upstream's `ci.yml`. This matches GitHub's fork gate (the workflows of
+  a new fork stay off until the owner enables them on the Actions tab), but
+  nobody saw the banner or the click: not confirmed. So upstream's `ci.yml`
+  now runs on every push and PR as well (lint,
   test, build, then Windows and Linux installers and smoke tests, with 90-day
   artifacts; the push guard waits for all of them before a self-merge), and
   `release.yml` is live for a `v*` tag push or a manual run (never push a tag;
