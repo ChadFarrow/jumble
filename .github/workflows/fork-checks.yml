@@ -1,0 +1,50 @@
+# Fork-only (ChadFarrow/jumble): upstream has no such file, so an upstream
+# merge keeps it. It runs checks.sh, the review gate's checks (vibe-kit skill
+# review-gate): deps, typecheck (tsc -b: src, the vite configs and the Electron
+# main process), the web build, the unit tests (no skip allowed), ESLint with
+# zero warnings, a parse of the scripts, and a clean-worktree check. checks.sh
+# is the one list of what this job checks, so a change to a check is a change
+# to that file. ci.yml and release.yml stay upstream's, unchanged.
+#
+# Pull requests to master and to ui-batch (the gate merges a UI PR there). The
+# push guard keeps the box for an agent's own merge when master has checks and
+# the PR has none, so every PR that the gate can merge needs this job.
+#
+# No secrets: the job reads none, its token can only read the repo, and the
+# checkout keeps no credentials. `npm ci` downloads the packages, with no
+# install scripts (checks.sh needs no Electron binary). checks.sh itself calls
+# no service and unsets every key and signing name. On Linux nothing blocks the
+# network, so checks.sh skips its sandbox test and says so in its summary; the
+# tests use local servers and mock the relays. It publishes nothing: no
+# artifact, no release, no cache write other than setup-node's npm cache.
+name: Fork checks
+
+on:
+  pull_request:
+    branches: [master, ui-batch]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks.sh
+    if: github.repository == 'ChadFarrow/jumble'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: checks.sh
+        run: bash checks.sh
