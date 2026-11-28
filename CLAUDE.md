@@ -98,6 +98,19 @@ so upstream merges stay clean.
   Jumble Chad (2026-11-26). Design:
   `docs/superpowers/specs/2026-11-26-nip46-skip-unknown-refusal-design.md`.
 
+- YouTube embeds play in the desktop app also for videos with embed limits
+  (`electron/main/media-server.ts`, `frame-src` in `index.html`). The shim page
+  that holds the player is served from `http://localhost:<port>`, not
+  `http://127.0.0.1:<port>`. YouTube refused such videos with player error 150
+  ("This video is unavailable / Watch on YouTube") when the embedding page's
+  host was an IP address, and played them for `localhost` (measured
+  2026-11-28 with youtu.be/70yU9bb9Mok, in Electron and in Chrome; videos with
+  no limits play with either host). The server still binds 127.0.0.1 and
+  answers only `Host: localhost:<port>`. The web build has the same limit only
+  when it is opened at an IP address, so serve it on `localhost` for tests.
+  A video whose owner turned embedding off still shows "unavailable"
+  everywhere.
+
 ### Tests
 
 - Unit: `npm test`. CI also runs `npm run lint` and `npm run build`.
@@ -151,6 +164,15 @@ so upstream merges stay clean.
   Env: `JUMBLE_E2E_SCENARIOS`, `JUMBLE_E2E_SCAN_DELAY_MS`. Never send a request
   to Chad's own key from a test: his Clave and Amber both answer (and Clave shows
   it to him).
+- Real app, YouTube: `node scripts/fork/e2e-youtube.mjs` (renderer rebuilt
+  first). It opens Chad's note with youtu.be/70yU9bb9Mok through the app's own
+  player, presses play (muted) and checks state 1 (playing) with no
+  "unavailable" text; then it plays a control video (`jNQXAC9IVRw`) through the
+  same shim. It opens the note with a popstate to `/notes/<nevent>`: a full
+  load of a deep URL breaks the relative asset paths of the Electron build.
+  Env: `JUMBLE_E2E_NOTE`, `JUMBLE_E2E_VIDEO`, `JUMBLE_E2E_CONTROL_VIDEO`.
+  `src/__tests__/media-server.spec.ts` pins the localhost origin and the Host
+  check.
 - Logging in from a test: the app backs localStorage up to main
   (`renderer-state.enc` in userData, 50 ms after a change) and restores a newer
   backup on reload. So clear IndexedDB only from main

@@ -80,10 +80,17 @@ const YT_SHIM_HTML = `<!doctype html>
 </body>
 </html>`
 
-// Hosts a tiny http://127.0.0.1 endpoint that returns the YouTube IFrame API
-// shim page. The shim lives on http:// so YouTube's IFrame API accepts it as
-// a parent origin — the main SPA itself is served over app:// for stable
+// Hosts a tiny loopback endpoint that returns the YouTube IFrame API shim
+// page. The shim lives on http:// so YouTube's IFrame API accepts it as a
+// parent origin — the main SPA itself is served over app:// for stable
 // origin (account/IDB storage doesn't shift between launches).
+//
+// The shim's origin is http://localhost:<port>, not http://127.0.0.1:<port>.
+// YouTube refuses some videos (player error 150, "This video is unavailable")
+// when the embedding page's host is an IP address, and plays the same videos
+// for http://localhost (measured 2026-11-28 with youtu.be/70yU9bb9Mok;
+// unrestricted videos play with either host). The server still binds
+// 127.0.0.1 only; Chromium resolves "localhost" to loopback by itself.
 //
 // Binds to port 0: the OS hands out an unused port. The port can change every
 // launch and that's fine — the shim is stateless and the renderer fetches the
@@ -111,8 +118,8 @@ export class MediaServer {
           return
         }
         this.server = server
-        this.url = `http://127.0.0.1:${addr.port}`
-        this.expectedHost = `127.0.0.1:${addr.port}`
+        this.url = `http://localhost:${addr.port}`
+        this.expectedHost = `localhost:${addr.port}`
         server.on('error', (e) => console.error('[media-server]', e))
         resolve(this.url)
       }
@@ -137,7 +144,8 @@ export class MediaServer {
   private handle(req: IncomingMessage, res: ServerResponse) {
     // DNS-rebinding defense: reject any request whose Host header is not the
     // literal bound address. A page hosted on attacker.com that DNS-rebinds
-    // to 127.0.0.1 still sends `Host: attacker.com:<port>`.
+    // to 127.0.0.1 still sends `Host: attacker.com:<port>`. Only the host the
+    // renderer is given (localhost:<port>) is accepted.
     if (req.headers.host !== this.expectedHost) {
       res.statusCode = 421
       res.end()
