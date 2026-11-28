@@ -206,7 +206,7 @@ export type TProxyBridge = {
 
 export type TMediaBridge = {
   /**
-   * Origin (e.g. http://127.0.0.1:54321) of the local HTTP server that hosts
+   * Origin (e.g. http://localhost:54321) of the local HTTP server that hosts
    * the YouTube IFrame API shim page. Returns null if the server isn't running
    * (e.g. dev mode where the renderer is served by Vite over http already).
    */

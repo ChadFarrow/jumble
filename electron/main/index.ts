@@ -95,7 +95,7 @@ const systemNotification = new ElectronSystemNotificationService()
 // A build with no publish target (the fork's "Jumble Chad" build) has no
 // app-update.yml, so upstream releases cannot replace it.
 const updater = new Updater(app.isPackaged && !isFlatpak && hasUpdateConfig(), systemNotification)
-// Tiny http://127.0.0.1 server that hosts the YouTube IFrame shim page so
+// Tiny loopback server (http://localhost) that hosts the YouTube IFrame shim page so
 // embedded YT players have an http(s) parent origin (the SPA itself runs on
 // app://, which YT rejects with player error 153).
 const mediaServer = new MediaServer()
