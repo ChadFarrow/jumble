@@ -220,12 +220,14 @@ jobs and `npm audit`.
   **Actions ran nothing on this fork through PR #7**: 0 runs from the fork's
   start (2026-11-26) to 2026-11-28 21:03 UTC, with Actions on, `ci.yml` and
   `release.yml` "active", and no `github-actions` check suite on `master`.
-  The block was at the repo level, not in a trigger, and it was lifted between
-  21:03 and 23:27 UTC on 2026-11-28: the next push (the review-gate branch)
-  started upstream's `ci.yml`. This matches GitHub's fork gate (the workflows of
-  a new fork stay off until the owner enables them on the Actions tab), but
-  nobody saw the banner or the click: not confirmed. So upstream's `ci.yml`
-  now runs on every push and PR as well (lint,
+  The block was at the repo level, not in a trigger. It ended at 23:27 UTC on
+  2026-11-28 with the first push that changed `.github/workflows/` (the
+  review-gate branch added `fork-checks.yml`): that push started upstream's
+  `ci.yml`. No earlier push touched that folder, and Chad did not enable
+  Actions on the Actions tab (Chad, 2026-11-28: "i didnt enable actions"). So
+  the likely cause is GitHub's fork gate (a new fork's workflows stay off), and
+  the owner's first workflow change lifted it. GitHub's docs do not say so: not
+  confirmed. So upstream's `ci.yml` now runs on every push and PR as well (lint,
   test, build, then Windows and Linux installers and smoke tests, with 90-day
   artifacts; the push guard waits for all of them before a self-merge), and
   `release.yml` is live for a `v*` tag push or a manual run (never push a tag;
