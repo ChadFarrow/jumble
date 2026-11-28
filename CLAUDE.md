@@ -216,15 +216,18 @@ jobs and `npm audit`.
 
 - **CI: `.github/workflows/fork-checks.yml`** runs the same file on each PR to
   `master` or `ui-batch`, with no secret, a read-only token and no artifact.
-  **GitHub Actions has never run on this fork** (0 runs on 2026-11-28, with
-  Actions on and `ci.yml` and `release.yml` "active"): GitHub keeps the
-  workflows of a new fork off until the owner enables them on the Actions tab.
-  Until Chad does that, a PR here gets no check. Enabling it also starts
-  upstream's `ci.yml` on every push and PR (lint, test, build, then Windows and
-  Linux installers with 90-day artifacts; the push guard waits for them) and
-  makes `release.yml` live for a `v*` tag push (never push a tag). Chad can turn
-  either one off on the Actions tab: that is a repo setting, not a diff from
-  upstream.
+  **Actions ran nothing on this fork through PR #7**: 0 runs from the fork's
+  start (2026-11-26) to 2026-11-28 21:03 UTC, with Actions on, `ci.yml` and
+  `release.yml` "active", and no `github-actions` check suite on `master`.
+  GitHub keeps the workflows of a new fork off until the owner enables them on
+  the Actions tab, and that block was lifted between 21:03 and 23:27 UTC on
+  2026-11-28: the next push (the review-gate branch) started upstream's
+  `ci.yml`. So upstream's `ci.yml` now runs on every push and PR as well (lint,
+  test, build, then Windows and Linux installers and smoke tests, with 90-day
+  artifacts; the push guard waits for all of them before a self-merge), and
+  `release.yml` is live for a `v*` tag push or a manual run (never push a tag;
+  the fork has no secrets). Chad can turn either one off on the Actions tab:
+  that is a repo setting, not a diff from upstream.
 - **Once per clone: `gh repo set-default ChadFarrow/jumble`.** With no default,
   gh can pick `upstream`, and `job.mjs create` (a bare `gh repo view`) and every
   bare `gh pr …` of the skill would reach CodyTseng/jumble. Check with
