@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The review gate's checks for Chad's fork of Jumble (vibe-kit
-# skills/review-gate/SKILL.md). Fork-only: upstream (CodyTseng/jumble) has no
-# such file, so an upstream merge keeps this copy as it is.
+# The checks for Chad's fork of Jumble. Fork-only: upstream (CodyTseng/jumble)
+# has no such file, so an upstream merge keeps this copy as it is.
 #
-#   bash checks.sh            # from the repo root (or a worktree's root)
+#   bash scripts/fork/checks.sh   # from the repo root (or a worktree's root)
 #
-# The gate runs the copy of this file on origin/master, from the job folder,
-# with the worktree as the current directory — so nothing here may find a file
-# relative to $0. Every path is relative to the current directory. CI runs it
-# too (.github/workflows/fork-checks.yml), after `npm ci --ignore-scripts`.
+# It lives in scripts/fork/, not at the repo root, on purpose: a checks.sh at
+# the root of master turns on vibe-kit's review gate, and Chad turned the gate
+# off for this fork (2026-11-30; see "Merging: no review gate" in CLAUDE.md).
+# Every path is relative to the current directory, never to $0. CI runs it too
+# (.github/workflows/fork-checks.yml), after `npm ci --ignore-scripts`.
 #
 # Set up a new worktree once (it downloads, so this file never runs it):
 #   npm ci --ignore-scripts   # enough for this file
@@ -63,7 +63,7 @@
 #                 node_modules), its diff, and the files written under it
 #                 (not node_modules or .git) are the same after the steps as
 #                 before: no step may write here.
-# Steps 3-8 all run even when one fails, so one gate round shows every failure.
+# Steps 3-8 all run even when one fails, so one run shows every failure.
 #
 # What it leaves out (each is named again in the PR that added this file):
 #   - the desktop e2e scripts (scripts/fork/e2e-*.mjs): they open the real app
@@ -86,7 +86,7 @@
 # when sandbox-exec refuses to start (a shell that is already sandboxed), the
 # steps run as they are, the net step does not run, and the summary says so.
 #
-# No secrets: the gate passes the agent's environment through. This file
+# No secrets: the caller's environment passes through. This file
 # unsets every VITE_* name (Vite loads them into the build, for example
 # VITE_KLIPY_API_KEY), the JUMBLE_E2E_* test switches, the signing names of
 # release.yml (CSC_*, APPLE_*, ANDROID_*), ELECTRON_* (ELECTRON_RUN_AS_NODE),
@@ -207,14 +207,13 @@ if (lock && have) {
 // The typecheck, build, test and lint steps run these scripts' commands by hand
 // (the typecheck on all four projects, the build into a temp folder, the lint
 // with --max-warnings 0). A new script text means checks.sh no longer checks
-// what `npm run` does. The gate runs the copy of this file on master, so a PR
-// (also an upstream sync) that changes a script fails here until a PR of its
-// own has changed this list on master.
+// what `npm run` does. A PR (also an upstream sync) that changes one of these
+// scripts must change this list in the same PR.
 const MIRRORED = { build: "tsc -b tsconfig.app.json tsconfig.node.json && vite build", test: "vitest run", lint: "eslint ." };
 let scripts = {};
 try { scripts = JSON.parse(fs.readFileSync("package.json", "utf8")).scripts || {}; } catch { bad.push("package.json is unreadable."); }
 for (const [k, v] of Object.entries(MIRRORED)) {
-  if (scripts[k] !== v) bad.push(`package.json scripts.${k} is ${JSON.stringify(scripts[k])}, not ${JSON.stringify(v)}: change the step in checks.sh on master first, in its own PR (the gate runs the copy on master).`);
+  if (scripts[k] !== v) bad.push(`package.json scripts.${k} is ${JSON.stringify(scripts[k])}, not ${JSON.stringify(v)}: change the step in scripts/fork/checks.sh in the same PR.`);
 }
 for (const bin of ["tsc", "vite", "vitest", "eslint"]) {
   if (!fs.existsSync(`node_modules/.bin/${bin}`)) bad.push(`node_modules/.bin/${bin} is missing: run npm ci.`);

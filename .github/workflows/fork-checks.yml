@@ -1,14 +1,15 @@
 # Fork-only (ChadFarrow/jumble): upstream has no such file, so an upstream
-# merge keeps it. It runs checks.sh, the review gate's checks (vibe-kit skill
-# review-gate): deps, typecheck (tsc -b: src, the vite configs and the Electron
+# merge keeps it. It runs scripts/fork/checks.sh, the fork's checks: deps,
+# typecheck (tsc -b: src, the vite configs and the Electron
 # main process), the web build, the unit tests (no skip allowed), ESLint with
-# zero warnings, a parse of the scripts, and a clean-worktree check. checks.sh
+# zero warnings, a parse of the scripts, and a clean-worktree check. That file
 # is the one list of what this job checks, so a change to a check is a change
 # to that file. ci.yml and release.yml stay upstream's, unchanged.
 #
-# Pull requests to master and to ui-batch (the gate merges a UI PR there). The
-# push guard keeps the box for an agent's own merge when master has checks and
-# the PR has none, so every PR that the gate can merge needs this job.
+# Pull requests to master. The push guard keeps the box for an agent's own
+# merge when master has checks and the PR has none, so every PR needs this job.
+# The fork has no review gate (Chad, 2026-11-30): checks.sh is not at the repo
+# root on purpose, see "Merging: no review gate" in CLAUDE.md.
 #
 # No secrets: the job reads none, its token can only read the repo, and the
 # checkout keeps no credentials. `npm ci` downloads the packages, with no
@@ -21,7 +22,7 @@ name: Fork checks
 
 on:
   pull_request:
-    branches: [master, ui-batch]
+    branches: [master]
 
 permissions:
   contents: read
@@ -47,4 +48,4 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: checks.sh
-        run: bash checks.sh
+        run: bash scripts/fork/checks.sh
