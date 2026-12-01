@@ -195,6 +195,25 @@ describe('removeTrackingParams: text around the links', () => {
     )
   })
 
+  it.each([';', '|', ':', '@', '/', '?', '!', '$', '*', ','])(
+    'keeps a tracking value that has %j in it (likely text joined to the link)',
+    (ch) => {
+      const text = `https://youtu.be/abc?si=x${ch}then`
+      expect(clean(text)).toBe(text)
+    }
+  )
+
+  it('keeps base64 padding in a value it removes', () => {
+    expect(clean('https://www.instagram.com/reel/C1/?igsh=MWQ1ZA==&x=1')).toBe(
+      'https://www.instagram.com/reel/C1/?x=1'
+    )
+  })
+
+  it('stays fast with a very long run of closing brackets', () => {
+    const tail = ')'.repeat(200000)
+    expect(clean('https://youtu.be/abc?si=x' + tail)).toBe('https://youtu.be/abc' + tail)
+  })
+
   it('never removes text that is joined to a tracking value', () => {
     const text = 'https://youtu.be/abc?si=x看这个'
     expect(clean(text)).toBe(text)

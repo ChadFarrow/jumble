@@ -57,9 +57,10 @@ const HOST_RULES: THostRule[] = [
 ]
 
 // A value is removed only when it is made of these characters. Tracking values
-// are short ASCII tokens; a letter outside ASCII, a quote or a bracket is more
-// likely text that was typed right after the link, so such a link stays as it is.
-const SAFE_VALUE = /^[A-Za-z0-9\-._~%+!$*,;:@/=?|]*$/
+// are short tokens of letters, digits, - . _ ~, percent escapes, + and = (base64
+// padding). Any other character is more likely text that was typed right after
+// the link with no space, so such a parameter stays as it is.
+const SAFE_VALUE = /^[A-Za-z0-9\-._~%+=]*$/
 
 function hostMatches(hostname: string, host: string) {
   return hostname === host || hostname.endsWith('.' + host)
@@ -121,17 +122,20 @@ function cleanUrl(link: string): string {
 
 // URL_REGEX lets a link end with ")". When the link has more ")" than "(",
 // the last one closes the text around it, as in "(see https://...)".
+// The brackets are counted once, so the time stays linear in the length.
 function splitClosingBrackets(match: string): [string, string] {
-  let link = match
-  let tail = ''
-  while (
-    link.endsWith(')') &&
-    (link.match(/\(/g)?.length ?? 0) < (link.match(/\)/g)?.length ?? 0)
-  ) {
-    link = link.slice(0, -1)
-    tail = ')' + tail
+  let open = 0
+  let close = 0
+  for (const ch of match) {
+    if (ch === '(') open++
+    else if (ch === ')') close++
   }
-  return [link, tail]
+  let end = match.length
+  while (end > 0 && match[end - 1] === ')' && open < close) {
+    end--
+    close--
+  }
+  return [match.slice(0, end), match.slice(end)]
 }
 
 /**

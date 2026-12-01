@@ -127,9 +127,11 @@ so upstream merges stay clean.
   (github.com/ClearURLs/Rules, `data.min.json`); add only a name from such a
   list. YouTube `v`, `t`, `list` and `index` stay. The query is edited as a
   string, so the rest of the link stays byte for byte, and a paste with nothing
-  to remove is not changed. A link is found with the app's `URL_REGEX`; a value
-  with a quote, a bracket or a letter outside ASCII stays (it is likely text
-  typed after the link). No network call, no setting. Not covered: DMs
+  to remove is not changed. A link is found with the app's `URL_REGEX`; a
+  tracking parameter whose value has a character other than `A-Z a-z 0-9 - . _
+  ~ % + =` stays (it is likely text typed after the link with no space). A `)`
+  is left outside the link when the link has more `)` than `(`. No network
+  call, no setting. Not covered: DMs
   (`DmInput`), the long-form article editor, and text dropped (not pasted)
   into the editor.
 
