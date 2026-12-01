@@ -1,3 +1,4 @@
+import { removeTrackingParams } from '@/lib/tracking-params'
 import mediaUpload from '@/services/media-upload.service'
 import { Extension } from '@tiptap/core'
 import { EditorView } from '@tiptap/pm/view'
@@ -92,7 +93,9 @@ export const ClipboardAndDropHandler = Extension.create<ClipboardAndDropHandlerO
                   handled = true
                 }
               } else if (item.kind === 'string' && item.type === 'text/plain') {
-                item.getAsString((text) => {
+                item.getAsString((pasted) => {
+                  // Fork: drop tracking parameters (utm_*, YouTube si ...) from pasted links.
+                  const text = removeTrackingParams(pasted)
                   const { schema } = view.state
                   const parts = text.split('\n')
                   const nodes = []

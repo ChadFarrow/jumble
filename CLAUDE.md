@@ -113,6 +113,26 @@ so upstream merges stay clean.
   A video whose owner turned embedding off still shows "unavailable"
   everywhere.
 
+- Pasted links lose their tracking parameters (`src/lib/tracking-params.ts`,
+  one call in the `text/plain` path of
+  `src/components/PostEditor/PostTextarea/ClipboardAndDropHandler.ts`), in the
+  post editor and so in replies and quotes. Removed on every host: `utm_*`,
+  `fbclid`, `gclid`, `dclid`, `msclkid`, `yclid`, `twclid`, `srsltid`,
+  `mc_cid`, `mc_eid`, `_ga`, `_gl`, `_hsenc`, `mkt_tok`, `oly_anon_id`,
+  `oly_enc_id`, `vero_id`, `rb_clickid`, `igsh`, `igshid`. Removed on one host
+  (and its subdomains) only: YouTube `si`, `feature`, `pp`; Spotify `si`; X and
+  Twitter `s`, `t`, `ref_src`, `ref_url` (not on `/i/redirect`); TikTok `_r`,
+  `_t`; LinkedIn `trk`, `trackingId`, `refId`, `lipi`; Reddit `share_id`,
+  `rdt`; Facebook `mibextid`. Each name is in the ClearURLs rules
+  (github.com/ClearURLs/Rules, `data.min.json`); add only a name from such a
+  list. YouTube `v`, `t`, `list` and `index` stay. The query is edited as a
+  string, so the rest of the link stays byte for byte, and a paste with nothing
+  to remove is not changed. A link is found with the app's `URL_REGEX`; a value
+  with a quote, a bracket or a letter outside ASCII stays (it is likely text
+  typed after the link). No network call, no setting. Not covered: DMs
+  (`DmInput`), the long-form article editor, and text dropped (not pasted)
+  into the editor.
+
 ### Tests
 
 - Unit: `npm test`. Upstream's CI also runs `npm run lint` and `npm run build`.
@@ -177,6 +197,12 @@ so upstream merges stay clean.
   Env: `JUMBLE_E2E_NOTE`, `JUMBLE_E2E_VIDEO`, `JUMBLE_E2E_CONTROL_VIDEO`.
   `src/__tests__/media-server.spec.ts` pins the localhost origin and the Host
   check.
+- Real app, paste: `node scripts/fork/e2e-paste-clean.mjs` (renderer rebuilt
+  first). Read-only npub login; it opens the post editor and never presses
+  Post. Three pastes go through the real clipboard (`webContents.paste()`,
+  with `text/plain` and `text/html` as a browser copy has them); Chad's
+  clipboard is saved first and put back. Four more send a paste event with a
+  DataTransfer. Unit tests: `src/lib/tracking-params.spec.ts`.
 - Logging in from a test: the app backs localStorage up to main
   (`renderer-state.enc` in userData, 50 ms after a change) and restores a newer
   backup on reload. So clear IndexedDB only from main
