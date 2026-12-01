@@ -13,9 +13,8 @@ so upstream merges stay clean.
 - **Never write to `CodyTseng/jumble`** (no issue, comment, PR or review) unless
   Chad asks for that exact write.
 - **Name the fork in every `gh` write:** `gh pr create -R ChadFarrow/jumble --base master`.
-  Without `-R`, gh can pick the parent repo. The review gate's scripts run bare
-  `gh` commands, so each clone also needs `gh repo set-default ChadFarrow/jumble`
-  (see "Review gate").
+  Without `-R`, gh can pick the parent repo. Each clone also needs
+  `gh repo set-default ChadFarrow/jumble` (see "Merging: no review gate").
 - **Never push a tag.** `.github/workflows/release.yml` builds and publishes a
   release on a tag push. No release, zapstore entry or store build.
 - **Chad's app is "Jumble Chad"** (`/Applications/Jumble Chad.app`), a separate
@@ -138,8 +137,8 @@ so upstream merges stay clean.
 ### Tests
 
 - Unit: `npm test`. Upstream's CI also runs `npm run lint` and `npm run build`.
-  `bash checks.sh` runs all three, plus the Electron typecheck, the way the
-  review gate does (see "Review gate").
+  `bash scripts/fork/checks.sh` runs all three, plus the Electron typecheck, the
+  way CI does (see "Merging: no review gate").
 - Real app: `ELECTRON=true npx vite build --config vite.electron.config.ts`, then
   `node scripts/fork/e2e-context-menu.mjs`. For the built app, set
   `JUMBLE_E2E_APP="$PWD/release/chad-<version>/mac-arm64/Jumble Chad.app/Contents/MacOS/Jumble Chad"`;
@@ -218,11 +217,33 @@ so upstream merges stay clean.
   so tests check that the role is present and enabled, and check the copy with
   `webContents.copy()`. One check opens the real native menu for 300 ms.
 
-### Review gate
+### Merging: no review gate
 
-**`checks.sh` gates every agent merge** (vibe-kit skill `review-gate`, workspace
-rule 7; the gate runs the copy on `master`, in the PR's worktree, so a branch
-cannot weaken the checks it is judged by). It runs: Node against `.nvmrc`,
+**This fork has no review gate and no UI batch** (Chad, 2026-11-30: "for
+jumble changes, since this is just a fork of an existing product that I'm just
+kind of tweaking, can we remove this PR barrier for me? And when I want to
+change, we just build it out, test it, and then just merge it because it's only
+for personal use."). The vibe-kit gate applies only when `checks.sh` is at the
+root of `master`, so the file lives at `scripts/fork/checks.sh`. Do not move it
+back to the root: that turns the gate on again (review agents, and UI changes
+held in `ui-batch` for Chad's merge). An agent builds, tests and merges its
+own PR (workspace rules 7 and 10):
+
+1. Branch or worktree from `master`. `gh pr create -R ChadFarrow/jumble --base master`.
+2. Test: `bash scripts/fork/checks.sh`, the unit tests of the change, the
+   desktop e2e scripts that touch it (see "Tests"), and the web build in
+   headless Chrome when the change shows there (serve it on `localhost`, read
+   only, never with Chad's key; phone width with CDP device emulation).
+3. Wait for CI: `gh pr checks <n> --watch -R ChadFarrow/jumble`. Then merge:
+   `gh pr merge <n> --squash --match-head-commit <sha> -R ChadFarrow/jumble`.
+4. Install (Chad, 2026-11-30: "Install if app closed"): fast-forward `master`
+   in a clean checkout, and when `pgrep -f "/Applications/Jumble Chad.app/"`
+   finds nothing, run `./scripts/fork/build-mac.sh --install`. When the app
+   runs, ask Chad to quit it, and install after he says so. Tell him that macOS
+   can ask for "Jumble Chad Safe Storage" on the first open (Always Allow).
+   Delete the `release/` folder that the build made in a worktree.
+
+**`scripts/fork/checks.sh`** runs, from the repo root: Node against `.nvmrc`,
 `node_modules` against the lockfile, and the `build`/`test`/`lint` script texts
 that it mirrors; a sandbox self-test (a DNS lookup and an internet connect must
 fail, localhost must work); `tsc -b --force` on the root `tsconfig.json` (src,
@@ -238,13 +259,12 @@ the worktree. About 11 s warm and 14 s on the first run in a new worktree
 (4 s from the npm cache), or `npm ci` for the e2e scripts. On macOS it blocks
 outbound traffic and DNS with `sandbox-exec`; it unsets every `VITE_*`,
 `JUMBLE_E2E_*`, signing name, token and `GIT_*`. It leaves out the desktop e2e
-scripts (they open the real app and talk to relays: the builder's rule 10
-test), the Electron bundle and electron-builder (they write `dist-electron/` and
-`release/`), the PWA precache list, the Android build, upstream CI's desktop
-jobs and `npm audit`.
+scripts (they open the real app and talk to relays), the Electron bundle and
+electron-builder (they write `dist-electron/` and `release/`), the PWA precache
+list, the Android build, upstream CI's desktop jobs and `npm audit`.
 
 - **CI: `.github/workflows/fork-checks.yml`** runs the same file on each PR to
-  `master` or `ui-batch`, with no secret, a read-only token and no artifact.
+  `master`, with no secret, a read-only token and no artifact.
   **Actions ran nothing on this fork through PR #7**: 0 runs from the fork's
   start (2026-11-26) to 2026-11-28 21:03 UTC, with Actions on, `ci.yml` and
   `release.yml` "active", and no `github-actions` check suite on `master`.
@@ -262,82 +282,21 @@ jobs and `npm audit`.
   the fork has no secrets). Chad can turn either one off on the Actions tab:
   that is a repo setting, not a diff from upstream.
 - **Once per clone: `gh repo set-default ChadFarrow/jumble`.** With no default,
-  gh can pick `upstream`, and `job.mjs create` (a bare `gh repo view`) and every
-  bare `gh pr …` of the skill would reach CodyTseng/jumble. Check with
+  a bare `gh pr …` can reach `upstream` (CodyTseng/jumble). Check with
   `gh repo view --json nameWithOwner`. The setting lives in `.git/config`, so
-  worktrees share it. Still pass `-R ChadFarrow/jumble` to every gh write.
-- **An upstream sync keeps the gate.** `checks.sh`, `fork-checks.yml` and this
-  section are fork-only, so a merge of `upstream/master` keeps them (on a
-  conflict in this `CLAUDE.md`, keep upstream's lines and the fork's section).
-  Two things can fail the gate after a sync: an upstream change to the `build`,
-  `test` or `lint` script of `package.json` (the deps step: change `MIRRORED`
-  in `checks.sh` on `master` first, in its own PR), and an upstream test that
-  skips or that `vitest.config.ts` does not include.
+  worktrees share it. Still pass `-R ChadFarrow/jumble` to every gh command.
+- **An upstream sync keeps these files.** `scripts/fork/checks.sh`,
+  `fork-checks.yml` and this section are fork-only, so a merge of
+  `upstream/master` keeps them (on a conflict in this `CLAUDE.md`, keep
+  upstream's lines and the fork's sections). Two things can fail the checks
+  after a sync: an upstream change to the `build`, `test` or `lint` script of
+  `package.json` (change `MIRRORED` in `scripts/fork/checks.sh` in the same
+  PR), and an upstream test that skips or that `vitest.config.ts` does not
+  include.
 - **No deploy.** The fork ships only as Chad's local desktop build
   (`./scripts/fork/build-mac.sh --install`): no web deploy, no release, no store
-  build. A merge to `master` changes nothing for Chad until he rebuilds. The
-  approver treats the build config as deploy config (its escalate list):
-  `electron-builder.config.cjs`, `scripts/fork/electron-builder.chad.cjs`,
-  `scripts/fork/build-mac.sh`, `build/` (the macOS entitlements), `vite*.ts`,
-  `tsconfig*.json`, `index.html` (the CSP), `package.json`, `.npmrc` and
-  `.github/workflows/`. The route flags only `vite.config.ts` and
-  `.github/workflows/` as `deploy`; the block below sends the rest to security.
-
-`route.mjs` reads this block from `master` only, on top of vibe-kit's path-word
-defaults. Those already send the signers (`NostrProvider/*`, `nip46-*`,
-`native-signer.ts`, `signer-approval.ts`), nsec and key paths (`nsec.signer.ts`,
-`*Key*`, `secrets-store.ts`, `store-crypto.ts`, `password-crypto.ts`,
-`crypto*.ts`), zaps and Lightning (`*zap*`, `*lightning*`, `*wallet*`,
-`*invoice*`), `*proxy*`, `*fetch*`, `*upload*`, `*auth*`, `*login*`,
-`package.json`, `vite.config.ts` and `.github/workflows/` to reviewer-security,
-and every `.tsx`, `.css`, `.html` and image, and each file under `components/`,
-`pages/` and `layouts/`, to ui and ux. The block adds what those words miss (the
-router run over `git ls-files` on 2026-11-28): all of `electron/` (main process,
-IPC, preload, the media server with its Host check and the YouTube shim, the
-renderer-state backup, the relay manager, the updater switch), `index.html`
-(the CSP), the other build and gate config, the service worker and
-`.well-known`, `src/constants.ts` (the service and relay URLs), the account and
-storage code (`AccountManager/`, `account.ts`, the native and Electron
-localStorage backup, `electron-unlock.tsx`, `local-storage`, `indexed-db`, DMs
-and gift wraps, Pomegranate key shards), `EmbeddedLNInvoice.tsx` (the word split
-gives `lninvoice`), donations, Rizful and Jumble's transaction API, the relay
-pool (`managed-relay`, `smart-pool`, `electron-pool`, `unreachable-relays` and
-the relay helpers), and the services that fetch (`client`, `web`, `blossom*`,
-`relay-info`, translation, gif, trust score). The i18n locales go to ux (copy).
-`ZapProvider.tsx` and `MediaUploadServiceProvider.tsx` render only their
-context, so they are out of ui: a change there merges to `master`, not to
-`ui-batch`.
-
-```review-routes
-{
-  "security": [
-    "electron/**",
-    "index.html",
-    "vite.shared.ts", "vite.*.config.ts", "vitest.config.ts", "tsconfig*.json",
-    "electron-builder.config.cjs", "build/**", "scripts/fork/*.{sh,cjs,mjs}",
-    ".npmrc", ".gitignore", "eslint.config.js", "checks.sh",
-    "public/notification-sw.js", "public/.well-known/**",
-    "src/constants.ts",
-    "src/components/AccountManager/**",
-    "src/lib/{account,post-account,native-storage,native-local-storage,electron-local-storage}.ts",
-    "src/lib/electron-unlock.tsx",
-    "src/services/new-account-setup.ts",
-    "src/services/{local-storage,indexed-db,dm,nip17-gift-wrap,pomegranate}.service.ts",
-    "src/lib/pomegranate{,-browser-page}.ts",
-    "src/components/DmMessageList/**",
-    "src/components/Embedded/EmbeddedLNInvoice.tsx",
-    "src/components/Donation/**",
-    "src/pages/secondary/RizfulPage/**",
-    "src/services/transaction.service.ts",
-    "src/components/PostEditor/Uploader.tsx",
-    "src/lib/{managed-relay,smart-pool,electron-pool,relay-pool-lifecycle,unreachable-relays,relay,relay-subscription,relay-publication,url,nip05,youtube,native-image,save-image}.ts",
-    "src/services/{client,web,blossom,blossom-cache,relay-info,translation,libre-translate,klipy,gif,fayan}.service.ts",
-    "src/hooks/{useBlossomUrl,useImageSave}.ts"
-  ],
-  "ux": ["src/i18n/**"],
-  "notUi": ["src/providers/ZapProvider.tsx", "src/providers/MediaUploadServiceProvider.tsx"]
-}
-```
+  build. A merge to `master` changes nothing for Chad until the build is
+  installed (step 4).
 
 **Hot spots: places this fork broke before.** A diff that touches one keeps its
 pin, or adds one where there is none.
@@ -367,13 +326,3 @@ pin, or adds one where there is none.
   with an `app-update.yml`; the fork's build config has no publish target).
   Pins: `src/__tests__/update-config.spec.ts`,
   `src/__tests__/fork-app-icon.spec.ts`.
-
-**UI job screenshots** (`UI: yes`): start the web build with
-`./node_modules/.bin/vite --host localhost --port <5100–5199> --strictPort`
-(sandbox: `--host 0.0.0.0`, ports 4000–4099). Serve it on `localhost`, not on an
-IP address (YouTube embeds, see above). Then follow step 3 of the skill, and
-stop the server after. The page reads from public relays when it loads: stay
-logged out, or log in read-only with an npub, never with Chad's key, and publish
-nothing. The screenshots show the web build only. The desktop-only parts (the
-right-click menu, the unlock screen, the YouTube shim) need the real app (rule
-10, the e2e scripts above); say so in the job's `notes.md`.
