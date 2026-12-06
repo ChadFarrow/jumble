@@ -32,6 +32,28 @@ so upstream merges stay clean.
   unreadable).
   Chad signs in to it himself (nsec with Jumble's password). Never touch
   upstream's `~/Library/Application Support/jumble` or its Keychain item.
+- **Jumble Chad also runs on Chad's Linux Mint laptop** (Chad, 2026-12-06), as
+  one x64 AppImage. The Mac is the hub: run `./scripts/fork/build-linux.sh
+  --install` on the Mac. electron-builder cross-builds the AppImage there (the
+  app has no native modules; about 12 s), and the script copies it over
+  `ssh laptop` (no sudo) to `~/Applications/Jumble-Chad.AppImage`, with the
+  menu entry `~/.local/share/applications/jumble-chad.desktop`, the icon
+  `~/.local/share/icons/hicolor/256x256/apps/jumble-chad.png` and a trusted
+  launcher on the Desktop (XFCE wants the `metadata::xfce-exe-checksum` that
+  the script sets). It refuses while the app runs on the laptop
+  (`pgrep -x jumble-chad`); ask Chad to quit it there. `--check` starts the
+  installed app once and checks it (step 4 of "Merging"). Same config file, same
+  rules: no publish target, no `app-update.yml`, the updater stays off. The
+  laptop runs Mint 22.3 XFCE on X11, with user namespaces allowed (the Chromium
+  sandbox works with no SUID helper) and gnome-keyring: the data folder is
+  `~/.config/Jumble Chad`, and safeStorage keeps its key in the login keyring
+  (libsecret, item attribute `application` = `Jumble Chad`). Electron takes the
+  X11 window class from `desktopName` (set to `jumble-chad.desktop` in the
+  config; upstream's is `com.codytseng.jumble`), and the `.desktop` file has
+  `StartupWMClass=jumble-chad`. Linux reads the window icon from the window,
+  so the build ships `icon-chad-256.png` as `resources/icon-chad.png` and
+  `electron/main/window-icon.ts` sets it (Linux only). Do not start anything on
+  the laptop but the installed app (Chad, 2026-12-06: the Mac mini is the hub).
 - **Dev runs use `~/Library/Application Support/jumble-dev`** (`app.isPackaged === false`).
 - **Start every Electron or Chrome run with `--mute-audio`.**
 - **Electron 45 clipboard is async:** `clipboard.readText()`/`writeText()`/`write()`
@@ -48,7 +70,9 @@ so upstream merges stay clean.
   `qlmanage -t -s 1024 -o <dir> scripts/fork/icon-chad.svg && mv <dir>/icon-chad.svg.png scripts/fork/icon-chad.png`),
   set as `mac.icon` in
   `scripts/fork/electron-builder.chad.cjs`, so the Dock tells Jumble Chad from
-  Jumble. Upstream's icon (`public/pwa-512x512.png`) is unchanged. The 16 and 32 px
+  Jumble. The Linux build uses it too, and `scripts/fork/icon-chad-256.png`
+  (`sips -z 256 256 scripts/fork/icon-chad.png --out scripts/fork/icon-chad-256.png`)
+  is its window and menu icon. Upstream's icon (`public/pwa-512x512.png`) is unchanged. The 16 and 32 px
   entries of the built `icon.icns` show a few yellow pixels after `iconutil`
   decoding; upstream's own release build has the same, so it comes from the tools.
 
@@ -241,6 +265,18 @@ own PR (workspace rules 7 and 10):
    finds nothing, run `./scripts/fork/build-mac.sh --install`. When the app
    runs, ask Chad to quit it, and install after he says so. Tell him that macOS
    can ask for "Jumble Chad Safe Storage" on the first open (Always Allow).
+   Then install on the laptop too (Chad, 2026-12-06), from the same checkout on
+   the Mac: `./scripts/fork/build-linux.sh --install`. Exit 1 means the app
+   runs on the laptop: ask Chad to quit it there, and run it again after he says
+   so. Exit 4 means no ssh to the laptop (off, asleep or away from home): tell
+   Chad that the laptop install waits, and do it when he says the laptop is on.
+   A change that touches the Linux build or `electron/main/` also gets
+   `./scripts/fork/build-linux.sh --check`: it starts the installed app once in
+   the laptop's desktop session with `--mute-audio` (a window shows on Chad's
+   screen for about 15 s), checks that the processes stay up, the window class
+   is `jumble-chad` and the window icon is 256 px, prints the log, quits the app
+   with SIGTERM and deletes the log. It must print `CHECK: PASS`. It refuses
+   while Chad's own instance runs.
    Delete the `release/` folder that the build made in a worktree.
 
 **`scripts/fork/checks.sh`** runs, from the repo root: Node against `.nvmrc`,
@@ -293,8 +329,9 @@ list, the Android build, upstream CI's desktop jobs and `npm audit`.
   `package.json` (change `MIRRORED` in `scripts/fork/checks.sh` in the same
   PR), and an upstream test that skips or that `vitest.config.ts` does not
   include.
-- **No deploy.** The fork ships only as Chad's local desktop build
-  (`./scripts/fork/build-mac.sh --install`): no web deploy, no release, no store
+- **No deploy.** The fork ships only as Chad's local desktop builds
+  (`./scripts/fork/build-mac.sh --install` on the Mac,
+  `./scripts/fork/build-linux.sh --install` for the laptop): no web deploy, no release, no store
   build. A merge to `master` changes nothing for Chad until the build is
   installed (step 4).
 
@@ -326,3 +363,9 @@ pin, or adds one where there is none.
   with an `app-update.yml`; the fork's build config has no publish target).
   Pins: `src/__tests__/update-config.spec.ts`,
   `src/__tests__/fork-app-icon.spec.ts`.
+- The Linux window looked like upstream's: the first laptop build (2026-12-06)
+  had WM_CLASS `com.codytseng.jumble` (Electron takes it from `desktopName`, not
+  from `productName` or `executableName`) and no window icon. Pins:
+  `src/__tests__/fork-app-icon.spec.ts` (desktopName, StartupWMClass, the
+  256 px icon), `src/__tests__/window-icon.spec.ts`; real app: the start check
+  in step 4 (`build-linux.sh --check`).
