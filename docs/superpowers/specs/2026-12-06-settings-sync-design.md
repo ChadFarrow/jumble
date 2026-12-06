@@ -92,11 +92,13 @@ and applies the settings that changed on the other machine.
   enough.
 - **Cost:** one fork module and a few small hooks in upstream files. It uses the
   same path as the "notifications seen" event. A change arrives on the other
-  machine within minutes, or at its next start. Most settings are read once when
-  a screen opens, so a setting from the other machine can need a reload of the
-  window; the app does that by itself on start, and can show a short notice
-  while it runs. Tests need a throwaway key and a local test relay (never his
-  key, never his signers).
+  machine within minutes, or at its next start. The app reads most settings
+  once, when it starts, so a change from the other machine shows after the
+  next start, or after an automatic reload of the window (the builder picks
+  one). The apply must run inside the app's page: the app puts back its own
+  saved copy of the settings on each start and undoes a change written from
+  outside. Tests need a throwaway key and a local test relay (never his key,
+  never his signers).
 - **Signing:** each publish and each read needs his key. In Jumble Chad he logs
   in with his nsec (password), so this is silent. With a remote signer (Clave)
   every sync would ask his phone, so the feature would be off for such a login.
