@@ -349,6 +349,15 @@ list, the Android build, upstream CI's desktop jobs and `npm audit`.
   `release.yml` is live for a `v*` tag push or a manual run (never push a tag;
   the fork has no secrets). Chad can turn either one off on the Actions tab:
   that is a repo setting, not a diff from upstream.
+  **Since 2026-12-01 nothing runs:** the last run was 02:25 UTC that day.
+  `gh workflow run ci.yml` answers HTTP 422 "Actions has been disabled for this
+  repository" (2026-12-06), while `gh api repos/ChadFarrow/jumble/actions/permissions`
+  still says `enabled: true`, and all three workflows show `active`. Who or
+  what turned it off is not known. So a PR gets no checks (`gh pr checks`:
+  "no checks reported"; only queued `vercel` and `claude` suites with no
+  runs), and #12 and #14 merged without CI after `checks.sh` and the e2e
+  scripts passed locally. Do not wait for checks that cannot come; check the
+  422 first.
 - **Once per clone: `gh repo set-default ChadFarrow/jumble`.** With no default,
   a bare `gh pr …` can reach `upstream` (CodyTseng/jumble). Check with
   `gh repo view --json nameWithOwner`. The setting lives in `.git/config`, so
