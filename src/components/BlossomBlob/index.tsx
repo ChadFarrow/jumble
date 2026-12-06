@@ -32,9 +32,11 @@ export default function BlossomBlob({
   useEffect(() => {
     if (getProbedBlossomBlobKind(url)) return
     let cancelled = false
-    probeBlossomBlobKind(url, async (u) =>
-      pubkey ? blossomService.getValidUrl(u, pubkey) : u
-    ).then((kind) => {
+    probeBlossomBlobKind(url, {
+      resolveUrl: async (u) => (pubkey ? blossomService.getValidUrl(u, pubkey) : u),
+      nextUrl: async (u) => (pubkey ? blossomService.tryNextUrl(u) : null),
+      onImage: (u, src) => blossomService.markAsSuccess(u, src)
+    }).then((kind) => {
       if (!cancelled) setProbed({ url, kind })
     })
     return () => {

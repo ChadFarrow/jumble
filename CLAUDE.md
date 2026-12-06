@@ -172,9 +172,12 @@ so upstream merges stay clean.
   load (`autoLoadMedia`, `mustLoadMedia` or revealed media): with the media
   policy "never" no request goes out and the link stays. The parser is not
   changed, so DMs, previews, the profile text and the feed summary keep the
-  link. `BlossomBlob` shows the link, loads the blob once with `new Image()`
-  (no CORS needed; through `blossomService.getValidUrl`, so the Blossom cache
-  and mirrors apply; the answer is cached per URL), then shows it in its own
+  link. `BlossomBlob` shows the link and loads the blob with `new Image()` (no
+  CORS needed; through `blossomService.getValidUrl`, so the Blossom cache
+  applies, then the author's other servers by `tryNextUrl`, as `ImageGallery`
+  does; at most 5 loads). A picture is remembered per URL; a failure is not, so
+  the next showing probes again (an outage or an offline start does not pin the
+  link). Then it shows the picture in its own
   one-image `ImageGallery` (the note's other images keep their lightbox
   order), or else hands it to `MediaPlayer`, which plays video or audio and
   falls back to the link (an HTML page, a dead server). It gets no link

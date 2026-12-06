@@ -130,24 +130,58 @@ describe('probeBlossomBlobKind', () => {
     expect(created[0].src).toBe('')
   })
 
-  it('says other when it does not load as an image (video, audio, an HTML page)', async () => {
+  it('says other when it does not load as an image, and probes again next time', async () => {
     vi.stubGlobal('Image', FakeImage)
     const url = `https://b.example/${HASH}`
     const result = probeBlossomBlobKind(url)
     await vi.waitFor(() => expect(created).toHaveLength(1))
     created[0].onerror!()
     await expect(result).resolves.toBe('other')
-    expect(getProbedBlossomBlobKind(url)).toBe('other')
+    // Not kept: an outage or an offline start must not pin the link.
+    expect(getProbedBlossomBlobKind(url)).toBeUndefined()
+    const again = probeBlossomBlobKind(url)
+    await vi.waitFor(() => expect(created).toHaveLength(2))
+    created[1].onload!()
+    await expect(again).resolves.toBe('image')
   })
 
-  it('loads the URL that the resolver gives (the Blossom cache or a mirror)', async () => {
+  it('loads the URL that resolveUrl gives (the Blossom cache)', async () => {
     vi.stubGlobal('Image', FakeImage)
     const url = `https://c.example/${HASH}`
-    const mirror = `https://mirror.example/${HASH}`
-    const result = probeBlossomBlobKind(url, async () => mirror)
+    const cached = `https://cache.example/${HASH}`
+    const result = probeBlossomBlobKind(url, { resolveUrl: async () => cached })
     await vi.waitFor(() => expect(created).toHaveLength(1))
-    expect(created[0].src).toBe(mirror)
+    expect(created[0].src).toBe(cached)
     created[0].onload!()
     await expect(result).resolves.toBe('image')
+  })
+
+  it('tries the next server after a failed load, and reports the one that loaded', async () => {
+    vi.stubGlobal('Image', FakeImage)
+    const url = `https://d.example/${HASH}`
+    const mirror = `https://mirror.example/${HASH}`
+    const mirrors = [mirror, null]
+    const onImage = vi.fn()
+    const result = probeBlossomBlobKind(url, { nextUrl: async () => mirrors.shift()!, onImage })
+    await vi.waitFor(() => expect(created).toHaveLength(1))
+    created[0].onerror!()
+    await vi.waitFor(() => expect(created).toHaveLength(2))
+    expect(created[1].src).toBe(mirror)
+    created[1].onload!()
+    await expect(result).resolves.toBe('image')
+    expect(onImage).toHaveBeenCalledWith(url, mirror)
+  })
+
+  it('says other when no server has it as an image', async () => {
+    vi.stubGlobal('Image', FakeImage)
+    const url = `https://e.example/${HASH}`
+    const mirrors = [`https://m1.example/${HASH}`, null]
+    const result = probeBlossomBlobKind(url, { nextUrl: async () => mirrors.shift()! })
+    await vi.waitFor(() => expect(created).toHaveLength(1))
+    created[0].onerror!()
+    await vi.waitFor(() => expect(created).toHaveLength(2))
+    created[1].onerror!()
+    await expect(result).resolves.toBe('other')
+    expect(created).toHaveLength(2)
   })
 })
