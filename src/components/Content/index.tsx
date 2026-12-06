@@ -14,6 +14,7 @@ import {
   parseContent,
   TEmbeddedNode
 } from '@/lib/content-parser'
+import { markBlossomBlobNodes } from '@/lib/blossom-blob'
 import { getImetaInfosFromEvent } from '@/lib/event'
 import { containsMarkdown } from '@/lib/markdown'
 import { getEmojiInfosFromEmojiTags, getImetaInfoFromImetaTag } from '@/lib/tag'
@@ -41,6 +42,7 @@ import MarkdownContent from '../MarkdownContent'
 import MediaPlayer from '../MediaPlayer'
 import PostEditor from '../PostEditor'
 import WebPreview from '../WebPreview'
+import BlossomBlob from '../BlossomBlob'
 import XEmbeddedPost from '../XEmbeddedPost'
 import YoutubeEmbeddedPlayer from '../YoutubeEmbeddedPlayer'
 import ReadOnly from './ReadOnly'
@@ -79,7 +81,7 @@ export default function Content({
     if (!resolvedContent || isMarkdown) return {}
     const _content = resolvedContent
 
-    const nodes = parseContent(_content, [
+    const parsedNodes = parseContent(_content, [
       EmbeddedEventParser,
       EmbeddedMentionParser,
       EmbeddedUrlParser,
@@ -91,6 +93,11 @@ export default function Content({
       EmbeddedEmojiParser,
       EmbeddedBareDomainParser
     ])
+    // Fork: probe Blossom links only when media may load (no request otherwise).
+    const nodes =
+      autoLoadMedia || mustLoadMedia || mediaRevealed
+        ? markBlossomBlobNodes(parsedNodes)
+        : parsedNodes
 
     const imetaInfos = event ? getImetaInfosFromEvent(event) : []
     const allImages = nodes
@@ -133,7 +140,7 @@ export default function Content({
       hiddenMediaCount,
       imetaInfos
     }
-  }, [event, resolvedContent, isMarkdown])
+  }, [event, resolvedContent, isMarkdown, autoLoadMedia, mustLoadMedia, mediaRevealed])
 
   const isEmojiOnly = useMemo(() => {
     if (!nodes || nodes.length === 0) return false
@@ -249,6 +256,17 @@ export default function Content({
     }
     if (node.type === 'url') {
       return <ExternalLink url={node.data} key={index} />
+    }
+    if (node.type === 'blossom-blob') {
+      return (
+        <BlossomBlob
+          key={index}
+          url={node.data}
+          pubkey={event?.pubkey}
+          mustLoad={effectiveMustLoad}
+          enableLightbox={!preview}
+        />
+      )
     }
     if (node.type === 'bare-url') {
       return (
