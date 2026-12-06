@@ -77,7 +77,7 @@ The fork has no settings of its own today: its features have no switches.
 
 ## Options
 
-### A. An encrypted app-data event on his relays (recommended)
+### A. An encrypted app-data event on his relays (recommended with an nsec login)
 
 The app keeps one Nostr app-data event (NIP-78, kind 30078) for the settings,
 with d tag `jumble-chad/settings`. The content is NIP-44 encrypted to his own
@@ -99,12 +99,28 @@ and applies the settings that changed on the other machine.
   saved copy of the settings on each start and undoes a change written from
   outside. Tests need a throwaway key and a local test relay (never his key,
   never his signers).
-- **Signing:** each publish and each read needs his key. In Jumble Chad he logs
-  in with his nsec (password), so this is silent. With a remote signer (Clave)
-  every sync would ask his phone, so the feature would be off for such a login.
+- **Signing:** each publish needs a signature and an encryption with his key,
+  and each read a decryption. With an nsec login (password) this is silent. With
+  Clave (remote signer), each sync sends requests to his phone. The fork's notes
+  record both logins (2026-11-26: "nsec with Jumble's password", and "Chad uses
+  only Clave in Jumble Chad"), so question 1 asks which one is true now.
 - **Privacy:** only his key can read the content. A relay can see that his key
   has a "jumble-chad/settings" event, its size and when it changes.
 - **Works with a third machine** with no extra step.
+
+### A2. The same event, with a separate sync key
+
+As A, but the app signs and encrypts the settings event with a separate sync
+key, not with his Nostr key. The Mac app makes the key once and shows it; he
+pastes it once into the laptop app (Settings, one field). The key stays in each
+app's encrypted store.
+
+- **What syncs:** the same list as A.
+- **Cost:** A, plus a pairing field and the key store. One paste per new
+  machine. No request ever goes to his signer, so it works with Clave too.
+- **Privacy:** better than A: the event's author is the sync key, so a relay
+  cannot link the event to his pubkey. Anyone with the sync key can read and
+  change his settings, so it is a secret like a password.
 
 ### B. Export and import a file
 
@@ -133,14 +149,18 @@ his relays.
 
 ## Questions for Chad
 
-1. **Which way?** A (automatic, through an encrypted event on his relays) or B
-   (export and import a file by hand). Recommended: A.
-2. **Which relays keep the settings event (option A only)?** All his write
-   relays, or only his own Haven relay. Recommended: all his write relays (the
-   content is encrypted, and a sync still works when one relay is down).
-3. **Layout per machine?** Should the single-column layout and the collapsed
-   sidebar stay per machine (the laptop screen is smaller), while everything
-   else syncs? Recommended: yes, per machine.
+1. **How do you sign in to Jumble Chad: nsec with a password, or Clave?** The
+   answer picks between A and A2.
+2. **Which way?** A (automatic, his own key; silent with an nsec login), A2
+   (automatic, a sync key that he pastes once; works with Clave), or B (export
+   and import a file by hand). Recommended: A with an nsec login, A2 with Clave.
+3. **Which relays keep the settings event (A or A2)?** All his write relays, or
+   only his own Haven relay. Recommended: all his write relays (the content is
+   encrypted, and a sync still works when one relay is down).
+
+**Default (my call, he can change it):** the single-column layout and the
+collapsed sidebar stay per machine (the laptop screen is smaller); everything
+else in the list syncs.
 
 ## Left to the builder (after the answers)
 
@@ -152,3 +172,6 @@ his relays.
   the first time)
 - tests: unit tests for the merge and the allowlist; an e2e with a throwaway key
   and a local relay; no COUNT to Haven; no request to his signers
+- A2 only: the format of the sync key (an `nsec`-style string is easy to paste)
+  and where each app keeps it (main's encrypted secrets store, not local
+  storage)
