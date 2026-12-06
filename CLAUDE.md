@@ -158,6 +158,28 @@ so upstream merges stay clean.
   (`DmInput`), the long-form article editor, and text dropped (not pasted)
   into the editor.
 
+- Blossom links with no file extension show as pictures
+  (`src/lib/blossom-blob.ts`, `src/components/BlossomBlob`, a few lines in
+  `src/components/Content/index.tsx`). Jumble decides "image" by the file
+  extension only (`isImage` in `src/lib/url.ts`), so a Blossom blob URL
+  `https://<server>/<sha256>` (BUD-01) showed as a plain link: Chad's notes
+  with `https://podtards.com/8d8a…3fdf` (image/webp, 2026-12-06). Those notes
+  had no `imeta` tag for the URL, so a NIP-92 `m` check would not have helped.
+  Upstream (also its BUD-10 `blossom:` branch) still decides by extension.
+  `Content` turns a `url` node into a `blossom-blob` node when the URL is
+  https and its whole path is one sha256 (a hash under a prefix, such as
+  `/tx/<hash>`, stays a link and is never requested), and only when media may
+  load (`autoLoadMedia`, `mustLoadMedia` or revealed media): with the media
+  policy "never" no request goes out and the link stays. The parser is not
+  changed, so DMs, previews, the profile text and the feed summary keep the
+  link. `BlossomBlob` shows the link, loads the blob once with `new Image()`
+  (no CORS needed; through `blossomService.getValidUrl`, so the Blossom cache
+  and mirrors apply; the answer is cached per URL), then shows it in its own
+  one-image `ImageGallery` (the note's other images keep their lightbox
+  order), or else hands it to `MediaPlayer`, which plays video or audio and
+  falls back to the link (an HTML page, a dead server). It gets no link
+  preview card. Not covered: markdown notes (`MarkdownContent`).
+
 ### Tests
 
 - Unit: `npm test`. Upstream's CI also runs `npm run lint` and `npm run build`.
@@ -228,6 +250,13 @@ so upstream merges stay clean.
   with `text/plain` and `text/html` as a browser copy has them); Chad's
   clipboard is saved first and put back. Four more send a paste event with a
   DataTransfer. Unit tests: `src/lib/tracking-params.spec.ts`.
+- Real app, Blossom: `node scripts/fork/e2e-blossom-blob.mjs` (renderer
+  rebuilt first). No login. It opens ChadF's onlyboosts note of 2026-12-06
+  (`https://podtards.com/8d8a…3fdf` in quotes, a .png banner and an episode
+  link) and checks that the blob loads as an `<img>`, the banner still loads
+  and the episode link stays a link. With the marking turned off it fails
+  (checked 2026-12-06). Env: `JUMBLE_E2E_NOTE`, `JUMBLE_E2E_BLOB_HASH`,
+  `JUMBLE_E2E_LINK`. Unit tests: `src/lib/blossom-blob.spec.ts`.
 - Logging in from a test: the app backs localStorage up to main
   (`renderer-state.enc` in userData, 50 ms after a change) and restores a newer
   backup on reload. So clear IndexedDB only from main
@@ -359,6 +388,9 @@ pin, or adds one where there is none.
   `pointer-events: none`; then, found in review, an image under a dialog got
   image items). Pins: `src/__tests__/electron-context-menu.spec.ts`; real app:
   `e2e-context-menu.mjs`.
+- A link to a picture with no file extension: the Blossom blob URL showed as
+  a plain link (2026-12-06). Pins: `src/lib/blossom-blob.spec.ts`; real app:
+  `e2e-blossom-blob.mjs`.
 - An upstream release that replaces Jumble Chad: db53bdd (the updater runs only
   with an `app-update.yml`; the fork's build config has no publish target).
   Pins: `src/__tests__/update-config.spec.ts`,

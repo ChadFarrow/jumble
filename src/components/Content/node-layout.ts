@@ -17,7 +17,8 @@ const NODE_LAYOUTS = {
   invoice: 'block',
   youtube: 'block',
   'x-post': 'block',
-  'web-preview': 'block'
+  'web-preview': 'block',
+  'blossom-blob': 'block'
 } satisfies Record<TEmbeddedNodeType, 'inline' | 'block'>
 
 export function isBlockContentNode(node: TEmbeddedNode) {

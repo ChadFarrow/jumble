@@ -30,6 +30,8 @@ export type TEmbeddedNodeType =
   | 'invoice'
   | 'youtube'
   | 'x-post'
+  // Fork-only: set by Content (markBlossomBlobNodes), never by a parser.
+  | 'blossom-blob'
 
 export type TEmbeddedNode =
   | {
