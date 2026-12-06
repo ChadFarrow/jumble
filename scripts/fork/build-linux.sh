@@ -7,6 +7,9 @@
 #   ./scripts/fork/build-linux.sh                   build only
 #   ./scripts/fork/build-linux.sh --install [host]  build, then install on host
 #                                                   (an ssh Host; default: laptop)
+#   ./scripts/fork/build-linux.sh --check [host]    no build: start the installed
+#                                                   app once on host's desktop
+#                                                   (muted), check it, quit it
 #
 # The AppImage is at release/chad-<version>/Jumble-Chad-linux-x86_64.AppImage.
 # The install needs no sudo. On the host it writes:
@@ -14,25 +17,102 @@
 #   ~/.local/share/applications/jumble-chad.desktop   (the menu entry)
 #   ~/.local/share/icons/hicolor/256x256/apps/jumble-chad.png
 #   ~/Desktop/jumble-chad.desktop                      (if ~/Desktop exists)
-# The app keeps its data in ~/.config/Jumble Chad on the host. The script
-# refuses to install while the app runs there.
+# The app keeps its data in ~/.config/Jumble Chad on the host. --install and
+# --check refuse while the app runs there (exit 1). Exit 4: no ssh to the host.
 set -eu
 cd "$(dirname "$0")/../.."
 
 mode=${1:-}
 host=${2:-laptop}
 case "$mode" in
-  '' | --install) ;;
-  *) echo "usage: $0 [--install [ssh-host]]" >&2; exit 2 ;;
+  '' | --install | --check) ;;
+  *) echo "usage: $0 [--install|--check [ssh-host]]" >&2; exit 2 ;;
 esac
 
-# Fail before the build when the host cannot take the install.
-remote_running_check='pgrep -x jumble-chad >/dev/null || pgrep -f "[J]umble-Chad[.]AppImage" >/dev/null'
-if [ "$mode" = "--install" ]; then
-  if ssh "$host" "$remote_running_check"; then
-    echo "Jumble Chad is running on $host. Quit it there, then run this again." >&2
-    exit 1
-  fi
+# True when the app runs on the host. ssh exits 255 when it cannot connect;
+# that must not read as "not running".
+running_on_host() {
+  set +e
+  ssh -o ConnectTimeout=10 -o BatchMode=yes "$host" \
+    'pgrep -x jumble-chad >/dev/null || pgrep -f "[J]umble-Chad[.]AppImage" >/dev/null'
+  rc=$?
+  set -e
+  case $rc in
+    0) return 0 ;;
+    1) return 1 ;;
+    *)
+      echo "Cannot reach $host over ssh (exit $rc). Is the laptop on and on the home network?" >&2
+      exit 4
+      ;;
+  esac
+}
+
+if [ "$mode" != "" ] && running_on_host; then
+  echo "Jumble Chad is running on $host. Quit it there, then run this again." >&2
+  exit 1
+fi
+
+if [ "$mode" = "--check" ]; then
+  # Start the installed app in the desktop session of the host, as the menu
+  # entry does, plus --mute-audio. Pass: the processes stay up for 15 s, the
+  # window class is jumble-chad and the window has the 256 px icon.
+  ssh "$host" sh -s <<'EOF'
+set -eu
+uid=$(id -u)
+sess=$( (pgrep -u "$uid" -x xfce4-session || pgrep -u "$uid" -x cinnamon-session ||
+  pgrep -u "$uid" -x mate-session || true) | head -1)
+if [ -z "$sess" ]; then
+  echo "CHECK: FAIL - no desktop session on $(hostname); Chad must log in there first"
+  exit 1
+fi
+for name in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_CURRENT_DESKTOP \
+  XDG_SESSION_TYPE XDG_SESSION_DESKTOP DESKTOP_SESSION; do
+  value=$(tr '\0' '\n' <"/proc/$sess/environ" | sed -n "s/^$name=//p" | head -1)
+  if [ -n "$value" ]; then export "$name=$value"; fi
+done
+log=$(mktemp /tmp/jumble-chad-check.XXXXXX)
+setsid -f "$HOME/Applications/Jumble-Chad.AppImage" --mute-audio >"$log" 2>&1 </dev/null
+sleep 15
+procs=$(pgrep -x jumble-chad | wc -l)
+class=$(wmctrl -lx 2>/dev/null | awk '$3 ~ /^jumble-chad\./ { print $3; exit }')
+win=$(wmctrl -lx 2>/dev/null | awk '$3 ~ /^jumble-chad\./ { print $1; exit }')
+icon=none
+if [ -n "$win" ]; then
+  icon=$(python3 - "$win" <<'PY' 2>/dev/null || echo unknown
+import ctypes, sys
+x = ctypes.cdll.LoadLibrary("libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XInternAtom.restype = ctypes.c_ulong
+d = ctypes.c_void_p(x.XOpenDisplay(None))
+atom = x.XInternAtom(d, b"_NET_WM_ICON", 0)
+t, f, n, after = ctypes.c_ulong(), ctypes.c_int(), ctypes.c_ulong(), ctypes.c_ulong()
+p = ctypes.POINTER(ctypes.c_ulong)()
+x.XGetWindowProperty(d, ctypes.c_ulong(int(sys.argv[1], 16)), atom, ctypes.c_long(0),
+  ctypes.c_long(2), 0, ctypes.c_ulong(0), ctypes.byref(t), ctypes.byref(f), ctypes.byref(n),
+  ctypes.byref(after), ctypes.byref(p))
+print("%dx%d" % (p[0], p[1]) if n.value == 2 else "none")
+PY
+)
+fi
+main=$(pgrep -x -o jumble-chad || true)
+if [ -n "$main" ]; then kill -TERM "$main"; fi
+i=0
+while [ $i -lt 15 ] && pgrep -x jumble-chad >/dev/null; do sleep 1; i=$((i + 1)); done
+stopped=yes
+if pgrep -x jumble-chad >/dev/null; then stopped=no; fi
+echo "processes after 15 s: $procs; window class: ${class:-none}; window icon: $icon; stopped: $stopped"
+echo "log (Electron's deprecation warnings left out):"
+grep -v "is deprecated and will be removed" "$log" || true
+rm -f "$log"
+if [ "$procs" -ge 3 ] && [ "$class" = "jumble-chad.jumble-chad" ] && [ "$icon" = "256x256" ] &&
+  [ "$stopped" = yes ]; then
+  echo "CHECK: PASS"
+else
+  echo "CHECK: FAIL"
+  exit 1
+fi
+EOF
+  exit 0
 fi
 
 ELECTRON=true npx tsc -b
@@ -51,7 +131,7 @@ echo "Built: $appimage"
 
 [ "$mode" = "--install" ] || exit 0
 
-if ssh "$host" "$remote_running_check"; then
+if running_on_host; then
   echo "Jumble Chad started on $host during the build. Quit it there, then run this again." >&2
   exit 1
 fi

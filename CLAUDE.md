@@ -41,7 +41,8 @@ so upstream merges stay clean.
   `~/.local/share/icons/hicolor/256x256/apps/jumble-chad.png` and a trusted
   launcher on the Desktop (XFCE wants the `metadata::xfce-exe-checksum` that
   the script sets). It refuses while the app runs on the laptop
-  (`pgrep -x jumble-chad`); ask Chad to quit it there. Same config file, same
+  (`pgrep -x jumble-chad`); ask Chad to quit it there. `--check` starts the
+  installed app once and checks it (step 4 of "Merging"). Same config file, same
   rules: no publish target, no `app-update.yml`, the updater stays off. The
   laptop runs Mint 22.3 XFCE on X11, with user namespaces allowed (the Chromium
   sandbox works with no SUID helper) and gnome-keyring: the data folder is
@@ -265,12 +266,17 @@ own PR (workspace rules 7 and 10):
    runs, ask Chad to quit it, and install after he says so. Tell him that macOS
    can ask for "Jumble Chad Safe Storage" on the first open (Always Allow).
    Then install on the laptop too (Chad, 2026-12-06), from the same checkout on
-   the Mac: `./scripts/fork/build-linux.sh --install`. When it says that the app
-   runs on the laptop, ask Chad to quit it there, and run it again after he says
-   so. A change that touches the Linux build or `electron/main/` gets a start
-   check on the laptop: the `jumble-chad` processes stay up, and the window
-   class is `jumble-chad` (`wmctrl -lx` with `DISPLAY=:0`). Quit a test start
-   with `kill -TERM` on the oldest `jumble-chad` process (`pgrep -x -o`).
+   the Mac: `./scripts/fork/build-linux.sh --install`. Exit 1 means the app
+   runs on the laptop: ask Chad to quit it there, and run it again after he says
+   so. Exit 4 means no ssh to the laptop (off, asleep or away from home): tell
+   Chad that the laptop install waits, and do it when he says the laptop is on.
+   A change that touches the Linux build or `electron/main/` also gets
+   `./scripts/fork/build-linux.sh --check`: it starts the installed app once in
+   the laptop's desktop session with `--mute-audio` (a window shows on Chad's
+   screen for about 15 s), checks that the processes stay up, the window class
+   is `jumble-chad` and the window icon is 256 px, prints the log, quits the app
+   with SIGTERM and deletes the log. It must print `CHECK: PASS`. It refuses
+   while Chad's own instance runs.
    Delete the `release/` folder that the build made in a worktree.
 
 **`scripts/fork/checks.sh`** runs, from the repo root: Node against `.nvmrc`,
@@ -362,4 +368,4 @@ pin, or adds one where there is none.
   from `productName` or `executableName`) and no window icon. Pins:
   `src/__tests__/fork-app-icon.spec.ts` (desktopName, StartupWMClass, the
   256 px icon), `src/__tests__/window-icon.spec.ts`; real app: the start check
-  in step 4.
+  in step 4 (`build-linux.sh --check`).
