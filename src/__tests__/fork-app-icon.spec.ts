@@ -34,3 +34,34 @@ describe('Jumble Chad app icon (fork build)', () => {
     expect(chad.mac.icon).not.toBe(base.mac.icon)
   })
 })
+
+describe('Jumble Chad Linux build (fork)', () => {
+  const chad = require(path.join(REPO, 'scripts/fork/electron-builder.chad.cjs'))
+
+  it('builds one x64 AppImage with no publish target', () => {
+    expect(chad.publish).toBeNull()
+    expect(chad.linux.target).toEqual([{ target: 'AppImage', arch: ['x64'] }])
+  })
+
+  it('names the binary, the window class and the desktop file jumble-chad', () => {
+    // Electron takes the X11 WM_CLASS from desktopName; build-linux.sh's
+    // .desktop file has StartupWMClass=jumble-chad.
+    expect(chad.linux.executableName).toBe('jumble-chad')
+    expect(chad.extraMetadata.desktopName).toBe('jumble-chad.desktop')
+    const script = readFileSync(path.join(REPO, 'scripts/fork/build-linux.sh'), 'utf8')
+    expect(script).toContain('StartupWMClass=jumble-chad\n')
+  })
+
+  it('uses the fork icon, and ships it for the window icon', () => {
+    expect(chad.linux.icon).toBe('scripts/fork/icon-chad.png')
+    expect(chad.linux.extraResources).toContainEqual({
+      from: 'scripts/fork/icon-chad-256.png',
+      to: 'icon-chad.png'
+    })
+    // 256 px: a 1024 px window icon is a 4 MB X11 property.
+    expect(pngSize(path.join(REPO, 'scripts/fork/icon-chad-256.png'))).toEqual({
+      width: 256,
+      height: 256
+    })
+  })
+})

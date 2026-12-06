@@ -26,6 +26,7 @@ import { MigratingStoreCrypto, SafeStorageCrypto } from './store-crypto.js'
 import { ElectronSystemNotificationService } from './system-notification.js'
 import { hasUpdateConfig } from './update-config.js'
 import { Updater } from './updater.js'
+import { windowIconPath } from './window-icon.js'
 import { attachWindowStatePersistence, loadWindowState } from './window-state.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -112,6 +113,7 @@ function createWindow() {
     minWidth: 480,
     minHeight: 480,
     title: 'Jumble',
+    icon: windowIconPath(),
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#171717' : '#ffffff',
     webPreferences: {
