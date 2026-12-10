@@ -260,6 +260,12 @@ so upstream merges stay clean.
   and the episode link stays a link. With the marking turned off it fails
   (checked 2026-12-06). Env: `JUMBLE_E2E_NOTE`, `JUMBLE_E2E_BLOB_HASH`,
   `JUMBLE_E2E_LINK`. Unit tests: `src/lib/blossom-blob.spec.ts`.
+- Real app on Linux with no keyring (the Ubuntu sandbox, under `xvfb-run -a`;
+  2026-12-10): `npm ci` (npm 11.19) left `node_modules/electron` with no
+  binary; `node node_modules/electron/install.js` downloads it. The dev app
+  then opens at "Create password" (no system keychain), before any page: a
+  test fills both password fields with a throwaway password and deletes
+  `~/.config/jumble-dev` afterwards.
 - Logging in from a test: the app backs localStorage up to main
   (`renderer-state.enc` in userData, 50 ms after a change) and restores a newer
   backup on reload. So clear IndexedDB only from main
