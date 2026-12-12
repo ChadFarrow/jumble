@@ -83,7 +83,7 @@ describe('notificationService bell subscription', () => {
     expect(bellSubs()).toHaveLength(1)
     const [{ urls, filter }] = bellSubs()[0].req
     expect(urls).toEqual(['wss://outbox/'])
-    expect(filter).toMatchObject({ authors: [FRIEND], kinds: [1], limit: 100 })
+    expect(filter).toMatchObject({ authors: [FRIEND], kinds: [1], limit: 300 })
     expect(filter.since).toBeLessThanOrEqual(T + 1000)
     expect(filter.since).toBeGreaterThan(T + 1000 - 86_400)
   })

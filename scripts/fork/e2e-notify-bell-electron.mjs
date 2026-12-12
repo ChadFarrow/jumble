@@ -58,18 +58,20 @@ async function publishB(template) {
   if (!settled.some((s) => s.status === 'fulfilled')) throw new Error('no relay took the event')
 }
 
-const app = await _electron.launch({
-  executablePath: electronPath,
-  args: [
-    REPO,
-    '--mute-audio',
-    '--disable-renderer-backgrounding',
-    '--disable-backgrounding-occluded-windows',
-    '--disable-background-timer-throttling'
-  ],
-  cwd: REPO,
-  env: { ...process.env, VITE_DEV_SERVER_URL: '' }
-})
+const launch = () =>
+  _electron.launch({
+    executablePath: electronPath,
+    args: [
+      REPO,
+      '--mute-audio',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-background-timer-throttling'
+    ],
+    cwd: REPO,
+    env: { ...process.env, VITE_DEV_SERVER_URL: '' }
+  })
+let app = await launch()
 
 const logs = []
 let page
@@ -182,6 +184,52 @@ try {
       )
     )
   }
+
+  // Second start (fast at start): keep IndexedDB, hold back every answer to
+  // the bell REQs. The note can then only come from the saved copy.
+  await app.close()
+  app = await launch()
+  page = await app.firstWindow()
+  page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`.slice(0, 300)))
+  await page.waitForLoadState('domcontentloaded')
+  await app.evaluate(
+    async ({ BrowserWindow, ipcMain, shell }, { b }) => {
+      shell.openExternal = async () => {}
+      const w = BrowserWindow.getAllWindows()[0]
+      w.setOpacity(0)
+      w.setIgnoreMouseEvents(true)
+      const held = (globalThis.__heldBellSubs = new Set())
+      const subscribe = ipcMain._invokeHandlers.get('relay:subscribe')
+      ipcMain._invokeHandlers.set('relay:subscribe', (e, subId, url, filters) => {
+        if (filters.some((f) => f.authors?.includes(b) && f.kinds?.includes(1))) held.add(subId)
+        return subscribe(e, subId, url, filters)
+      })
+      const send = w.webContents.send.bind(w.webContents)
+      w.webContents.send = (ch, p) => {
+        if (String(ch).startsWith('relay:sub:') && p && held.has(p.subId)) return
+        return send(ch, p)
+      }
+    },
+    { b: B }
+  )
+  // The hooks are in place only after the first load: reload once.
+  await page.reload()
+  await page.waitForSelector('[title="Notifications"]', { timeout: 30000 })
+  const t3 = Date.now()
+  await page.evaluate(() => document.querySelector('[title="Notifications"]').click())
+  let fast = false
+  while (Date.now() - t3 < 15000 && !(fast = await hasText(newNote))) {
+    await page.waitForTimeout(250)
+  }
+  const heldCount = await app.evaluate(() => globalThis.__heldBellSubs.size)
+  record(
+    'second start: bell note shows from the saved copy, relays held back',
+    fast && heldCount > 0,
+    {
+      ms: Date.now() - t3,
+      heldBellSubs: heldCount
+    }
+  )
 } catch (e) {
   record('test ran to the end', false, e.message.split('\n')[0])
 } finally {

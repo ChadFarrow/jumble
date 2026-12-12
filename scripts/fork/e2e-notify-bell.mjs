@@ -123,19 +123,10 @@ async function waitText(page, text, timeout = 40_000) {
   }
 }
 
+// vite itself (not npx), so the kill below stops the server.
 const preview = spawn(
-  'npx',
-  [
-    'vite',
-    'preview',
-    '--outDir',
-    WEB_DIR,
-    '--port',
-    String(PORT),
-    '--strictPort',
-    '--host',
-    'localhost'
-  ],
+  new URL('../../node_modules/.bin/vite', import.meta.url).pathname,
+  ['preview', '--outDir', WEB_DIR, '--port', String(PORT), '--strictPort', '--host', 'localhost'],
   { stdio: 'ignore' }
 )
 let context
@@ -161,6 +152,38 @@ try {
     },
     { pubkey: A, nsec: nip19.nsecEncode(skA) }
   )
+  // Saved tabs from before the bell (upstream's four, no 'posts', no fork
+  // flag): the app must add 'posts' to All and the Posts tab once.
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'notificationTabs',
+      JSON.stringify([
+        {
+          id: 'all',
+          label: 'All',
+          filters: [
+            'mentions',
+            'replies',
+            'likes',
+            'quotes',
+            'reposts',
+            'zaps',
+            'highlights',
+            'pollResponses'
+          ]
+        },
+        {
+          id: 'mentions',
+          label: 'Mentions',
+          filters: ['mentions', 'replies', 'quotes', 'highlights']
+        },
+        { id: 'reactions', label: 'Reactions', filters: ['likes', 'reposts', 'pollResponses'] },
+        { id: 'zaps', label: 'Zaps', filters: ['zaps'] }
+      ])
+    )
+    localStorage.setItem('notificationTabsVersion', '3')
+    localStorage.removeItem('forkNotificationPostsTabAdded')
+  })
   await sleep(500)
 
   // 1. Bell on.
@@ -201,6 +224,43 @@ try {
   await page.screenshot({ path: join(WEB_DIR, '..', 'bell-notifications.png') })
   const postsTab = page.getByText('Posts', { exact: true }).first()
   check('Posts tab exists', (await postsTab.count()) > 0)
+
+  const savedTabs = await page.evaluate(() => JSON.parse(localStorage.getItem('notificationTabs')))
+  check(
+    'saved tabs got posts in All and the Posts tab',
+    savedTabs.find((t) => t.id === 'all')?.filters.includes('posts') &&
+      savedTabs.some((t) => t.id === 'posts')
+  )
+
+  // Phone width (CDP device emulation): the profile row with the bell does
+  // not overflow, and the bell is a 24 px target at least.
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 3,
+    mobile: true
+  })
+  await openProfile(page)
+  const phone = await page.evaluate(() => {
+    const b = document.querySelector('[data-testid="notify-bell"]').getBoundingClientRect()
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      bell: [Math.round(b.width), Math.round(b.height)],
+      bellInView: b.left >= 0 && b.right <= window.innerWidth
+    }
+  })
+  check(
+    'phone width: no overflow, bell in view and at least 24x24',
+    phone.scrollWidth <= phone.clientWidth &&
+      phone.bellInView &&
+      phone.bell[0] >= 24 &&
+      phone.bell[1] >= 24,
+    JSON.stringify(phone)
+  )
+  await page.screenshot({ path: join(WEB_DIR, '..', 'bell-phone.png') })
+  await cdp.send('Emulation.clearDeviceMetricsOverride')
 
   // 3. Restart the browser: bell and note stay.
   await context.close()

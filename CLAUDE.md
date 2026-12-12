@@ -208,7 +208,8 @@ so upstream merges stay clean.
   subscription apart from the mentions one: own array, own closer, started
   without waiting, on the belled people's outbox relays
   (`generateSubRequestsForPubkeys`), `since` the oldest bell (whole days, 30
-  days at most), limit 100, saved to IndexedDB. A bell change restarts only
+  days at most), limit 300 per REQ (relays cannot leave out replies; the list
+  keeps 100), saved to IndexedDB. A bell change restarts only
   it. `getEvents()` merges both and holds back bell notes older than the
   loaded mentions until "load more". Saved notification tabs get the
   `posts` filter in All and the Posts tab once (`forkNotificationPostsTabAdded`
@@ -298,15 +299,19 @@ so upstream merges stay clean.
   the build with `vite preview` on `localhost:4180`, starts headless Chrome
   (muted, temporary profile, 1280x900) and uses two throwaway keys: A logs in
   with its nsec, B posts to `JUMBLE_E2E_RELAYS` (default primal, offchain.pub,
-  ditto: they answer from the Mac mini; nos.lol does not). 15 checks: bell
+  ditto: they answer from the Mac mini; nos.lol does not). 17 checks: bell
   on, A's encrypted list on the relay, B's new note in the unread count and
   in Notifications (not B's reply, not B's note of 3 days ago), the Posts tab,
+  the one-time tab migration (it seeds upstream's four saved tabs first), the
+  profile row at 390 px (CDP `mobile: true`: no overflow, bell 24 px or more),
   bell and note after a browser restart, the bell from the relay copy alone,
   bell off. It closes the first-start "Enable system notifications?" dialog.
 - Bell, real app: `node scripts/fork/e2e-notify-bell-electron.mjs` (renderer
   rebuilt first). Read-only npub login of a throwaway key with the bell list
   in its local copy; checks that the bell REQ goes through the main relay pool
-  and that B's note reaches the unread count and the list. A live event counts
+  and that B's note reaches the unread count and the list. A second start keeps
+  IndexedDB and holds back every answer to the bell REQs: the note must still
+  show (from the saved copy; 38 ms on 2026-12-12). A live event counts
   as new only when its `created_at` is after the second of the timeline's EOSE
   (`_subscribeTimeline`), so a test waits 3 s after the REQ before it publishes.
   Unit tests: `src/lib/notify-posts.spec.ts`,

@@ -17,6 +17,9 @@ import threadService from './thread.service'
 export { NOTIFICATION_KINDS } from '@/lib/notification'
 
 const SUBSCRIPTION_LIMIT = 100
+// Fork: relays cannot leave out replies, so ask for more and keep the top-level
+// notes, or a few people who reply a lot push the others' notes out.
+const BELL_REQUEST_LIMIT = 300
 
 class NotificationService {
   static instance: NotificationService
@@ -293,7 +296,7 @@ class NotificationService {
       authors: items.map((item) => item.pubkey),
       kinds: [kinds.ShortTextNote],
       since: getNotifyPostsSubscriptionSince(items, dayjs().unix()),
-      limit: SUBSCRIPTION_LIMIT
+      limit: BELL_REQUEST_LIMIT
     }
 
     try {
