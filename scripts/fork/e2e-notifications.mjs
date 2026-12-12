@@ -16,7 +16,7 @@
 //
 // Env:
 //   JUMBLE_E2E_NPUB        the account (default: ChadF)
-//   JUMBLE_E2E_SLOW_RELAY  the read relay to hold back (default wss://hist.nostr.land/)
+//   JUMBLE_E2E_SLOW_RELAY  the read relay to hold back (default wss://relay.damus.io/)
 //   JUMBLE_E2E_SLOW_MS     how long (default 8000)
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -31,7 +31,7 @@ const electronPath = require('electron')
 const NPUB =
   process.env.JUMBLE_E2E_NPUB ?? 'npub177fz5zkm87jdmf0we2nz7mm7uc2e7l64uzqrv6rvdrsg8qkrg7yqx0aaq7'
 const PK = nip19.decode(NPUB).data
-const SLOW_URL = process.env.JUMBLE_E2E_SLOW_RELAY ?? 'wss://hist.nostr.land/'
+const SLOW_URL = process.env.JUMBLE_E2E_SLOW_RELAY ?? 'wss://relay.damus.io/'
 const SLOW_MS = Number(process.env.JUMBLE_E2E_SLOW_MS ?? 8000)
 // Measured from the notification REQ: on a cold start the app first fetches
 // the account's relay list, which can take long when a default relay times out.

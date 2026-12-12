@@ -29,6 +29,7 @@ import FollowedBy from './FollowedBy'
 import Followings from './Followings'
 import ProfileFeed from './ProfileFeed'
 import Relays from './Relays'
+import NotifyBellButton from './NotifyBellButton'
 import SpecialFollowButton from './SpecialFollowButton'
 
 export default function Profile({ id }: { id?: string }) {
@@ -133,6 +134,7 @@ export default function Profile({ id }: { id?: string }) {
                     </Button>
                   </span>
                 )}
+                <NotifyBellButton pubkey={pubkey} />
                 <SpecialFollowButton pubkey={pubkey} />
                 <FollowButton pubkey={pubkey} />
               </>

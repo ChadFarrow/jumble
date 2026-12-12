@@ -164,7 +164,7 @@ export type TFeedTabConfig = {
   builtin?: TFeedTabBuiltin
 }
 
-export type TNotificationType = 'all' | 'mentions' | 'reactions' | 'zaps'
+export type TNotificationType = 'all' | 'mentions' | 'reactions' | 'zaps' | 'posts'
 export type TNotificationFilter =
   | 'mentions'
   | 'replies'
@@ -174,6 +174,7 @@ export type TNotificationFilter =
   | 'zaps'
   | 'highlights'
   | 'pollResponses'
+  | 'posts'
 
 export type TNotificationTabConfig = {
   id: string
