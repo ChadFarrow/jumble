@@ -111,6 +111,11 @@ so upstream merges stay clean.
   ids are added (on pull-to-refresh the client replays its whole timeline).
   When the last relay answers, upstream's no-gap rule still applies: shown rows
   older than the newest 100 can go, and load more brings them back in order.
+  Since upstream c01a91ad the notification REQ is two sub-requests (`#p`, and
+  `#P` for NIP-22 comments). `client.subscribeTimeline` passes partial results
+  on only after half of its sub-requests ended, so the service sets the fork
+  option `partialResults: true` (threshold 0). Without it the first rows came
+  after 4.2 s instead of < 1 s (2026-12-12 sync).
 
 - Remote-signer logins ignore Amber's refusals
   (`src/lib/nip46-unknown-refusal.ts`, a hook in `src/lib/nip46-pool.ts`, the key
@@ -189,7 +194,8 @@ so upstream merges stay clean.
   the Mac"). Only top-level kind 1 notes: no replies, no reposts. A new bell
   shows the person's notes of the last 24 h, then every new one. They show in
   All (they count in the unread badge) and in a new Posts tab, as "posted a
-  new note" (`PostNotification.tsx`); the mute list applies, the trust score
+  new note" (`PostNotification.tsx`); "Hide indirect" does not hide them
+  (`notificationFilter`); the mute list applies, the trust score
   does not. They never become a system notification: the service adds them
   without `emitNewEvent`, and `NotificationProcessor` needs a `p` tag for the
   account, which a bell note has not. A kind 1 in the list that does not tag
@@ -215,6 +221,15 @@ so upstream merges stay clean.
   `posts` filter in All and the Posts tab once (`forkNotificationPostsTabAdded`
   in `local-storage.service.ts`). New strings are English only (no locale
   file edits, so upstream merges stay clean).
+
+- **Upstream sync (2026-12-12, 17 commits).** Upstream c01a91ad moved the
+  mute, trust and "Hide indirect" checks from `NotificationItem` into
+  `notificationFilter` (`useNotificationFilter`): fork exceptions for bell
+  notes go there. Upstream ad4a4d2e moved Electron safeStorage to the async
+  API. Checked on the Mac mini with the dev app: a `renderer-state.enc` written
+  by the old build (sync) restores in the new build, and the other way. Both
+  sides added `src/services/notification.service.spec.ts`: upstream's keeps the
+  name, the fork's is `notification.service.partial.spec.ts`.
 
 ### Tests
 
@@ -442,8 +457,11 @@ list, the Android build, upstream CI's desktop jobs and `npm audit`.
 pin, or adds one where there is none.
 - A read that waits for a relay that never answers: b72726e (notifications
   waited for the slowest read relay, up to the 10 s EOSE timeout), then 023aebb
-  (each read to `nos.lol` waited 10 s). Pins:
-  `src/services/notification.service.spec.ts`,
+  (each read to `nos.lol` waited 10 s), then the 2026-12-12 upstream sync
+  (two sub-requests held partial results back; `e2e-notifications.mjs` passed
+  at 4.2 s against its old 6 s limit, so its limit is now
+  `JUMBLE_E2E_FIRST_MS`, default 2500). Pins:
+  `src/services/notification.service.partial.spec.ts` (also: `partialResults`),
   `src/lib/unreachable-relays.spec.ts`,
   `src/__tests__/unreachable-relays-store.spec.ts`; real app:
   `e2e-notifications.mjs`, `e2e-unreachable-relays.mjs`.

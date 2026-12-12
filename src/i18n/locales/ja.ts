@@ -1315,6 +1315,28 @@ export default {
     'Unmute notifications': 'ノートの通知を再開',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'このノートに関する通知は、この端末でのみミュートされます。この設定は他の端末には同期されません。',
-    'Note notifications muted': 'このノートの通知はミュート中です'
+    'Note notifications muted': 'このノートの通知はミュート中です',
+    'Your note': 'あなたのノート',
+    'Original note': '元のノート',
+    'reacted to a note': 'がノートにリアクションしました',
+    replied: 'が返信しました',
+    'Reply preview': '返信',
+    'reposted a note': 'がノートをリポストしました',
+    'voted in a poll': 'がアンケートに投票しました',
+    'zapped a note': 'がノートにZapしました',
+    'Successfully republished to optimal relays': '最適なリレーに再公開しました',
+    'Slash command': 'スラッシュコマンド',
+    Arguments: '引数',
+    Required: '必須',
+    Optional: '任意',
+    Scopes: '適用範囲',
+    'Slash commands': 'スラッシュコマンド',
+    'No slash commands found': 'スラッシュコマンドが見つかりません',
+    'Saved commands': '保存済みのコマンド',
+    Unsave: '保存を解除',
+    'No saved commands yet': '保存済みのコマンドはまだありません',
+    'Could not update saved commands': '保存済みのコマンドを更新できませんでした',
+    'Computing proof of work may take a long time.':
+      'プルーフオブワークの計算には時間がかかることがあります。'
   }
 }

@@ -1,5 +1,5 @@
-import { NOTIFICATION_KINDS } from '@/lib/notification'
-import { compareEvents, getEventAuthorPubkey } from '@/lib/event'
+import { compareEvents, getEventAuthorPubkey, sortEventsDesc } from '@/lib/event'
+import { getNotificationSubscriptionFilters } from '@/lib/notification'
 import { getDefaultRelayUrls } from '@/lib/relay'
 import { mergeTimelines } from '@/lib/timeline'
 import {
@@ -187,15 +187,15 @@ class NotificationService {
     this.initialLoading = true
     this.emitLoadingChanged()
 
-    const filter = {
-      '#p': [pubkey],
-      kinds: NOTIFICATION_KINDS,
+    const filters = getNotificationSubscriptionFilters(pubkey).map((filter) => ({
+      ...filter,
       limit: SUBSCRIPTION_LIMIT
-    }
+    }))
 
     try {
-      const stored = (await client.getEventsFromIndexed(filter)).filter(
-        (evt) => getEventAuthorPubkey(evt) !== pubkey
+      const cached = await client.getEventsFromIndexed(filters, SUBSCRIPTION_LIMIT)
+      const stored = sortEventsDesc(
+        cached.filter((event) => getEventAuthorPubkey(event) !== pubkey)
       )
       if (this.currentPubkey === pubkey && stored.length > 0) {
         this.events = stored
@@ -216,7 +216,7 @@ class NotificationService {
     if (this.currentPubkey !== pubkey) return
 
     const { closer, timelineKey } = await client.subscribeTimeline(
-      [{ urls: relays, filter }],
+      filters.map((filter) => ({ urls: relays, filter })),
       {
         onEvents: (events, eosed) => {
           if (this.currentPubkey !== pubkey) return
@@ -240,11 +240,9 @@ class NotificationService {
             return
           }
           if (eosed) {
+            const filteredEvents = events.filter((evt) => getEventAuthorPubkey(evt) !== pubkey)
             this.events = this.mergeWithStored(filteredEvents)
-            this.until =
-              filteredEvents.length > 0
-                ? filteredEvents[filteredEvents.length - 1].created_at - 1
-                : undefined
+            this.until = events.length > 0 ? events[events.length - 1].created_at - 1 : undefined
             this.initialLoading = false
             threadService.addRepliesToThread(filteredEvents)
             stuffStatsService.updateStuffStatsByEvents(filteredEvents)
@@ -260,7 +258,9 @@ class NotificationService {
           stuffStatsService.updateStuffStatsByEvents([event])
         }
       },
-      { needSaveToDb: true }
+      // Fork: partialResults, so the first relay's answer shows at once (the
+      // #p and #P sub-requests would otherwise wait for each other).
+      { needSaveToDb: true, partialResults: true }
     )
 
     if (this.currentPubkey !== pubkey) {

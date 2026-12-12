@@ -1323,6 +1323,28 @@ export default {
     'Unmute notifications': 'Включить уведомления о заметке',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'Уведомления об этой заметке будут отключены только на этом устройстве. Эта настройка не синхронизируется с другими устройствами.',
-    'Note notifications muted': 'Уведомления о заметке отключены'
+    'Note notifications muted': 'Уведомления о заметке отключены',
+    'Your note': 'Ваша заметка',
+    'Original note': 'Исходная заметка',
+    'reacted to a note': 'отреагировал(а) на заметку',
+    replied: 'ответил(а)',
+    'Reply preview': 'Ответ',
+    'reposted a note': 'репостнул(а) заметку',
+    'voted in a poll': 'проголосовал(а) в опросе',
+    'zapped a note': 'отправил(а) зап заметке',
+    'Successfully republished to optimal relays': 'Успешно переопубликовано на оптимальных реле',
+    'Slash command': 'Слеш-команда',
+    Arguments: 'Аргументы',
+    Required: 'Обязательно',
+    Optional: 'Необязательно',
+    Scopes: 'Области действия',
+    'Slash commands': 'Слеш-команды',
+    'No slash commands found': 'Слеш-команды не найдены',
+    'Saved commands': 'Сохранённые команды',
+    Unsave: 'Убрать из сохранённых',
+    'No saved commands yet': 'Пока нет сохранённых команд',
+    'Could not update saved commands': 'Не удалось обновить сохранённые команды',
+    'Computing proof of work may take a long time.':
+      'Вычисление доказательства работы может занять много времени.'
   }
 }

@@ -102,9 +102,12 @@ try {
   }, 45000)
   record('the Blossom URL shows as a loaded picture', !!blob, blob?.src)
 
-  const others = (await images()).filter(
-    (i) => !i.src.includes(HASH) && /\.(png|jpe?g)/.test(i.src)
-  )
+  const extensionImages = async () =>
+    (await images()).filter((i) => !i.src.includes(HASH) && /\.(png|jpe?g)/.test(i.src))
+  // The banner can still be loading when the blob is done (2026-12-12: read
+  // once, it failed with the <img> in place). Wait for it, then read again.
+  await waitFor(async () => (await extensionImages()).some((i) => i.loaded) || null, 20000)
+  const others = await extensionImages()
   record(
     "the note's extension image still loads",
     others.some((i) => i.loaded),
