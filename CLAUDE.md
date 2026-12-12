@@ -115,7 +115,8 @@ so upstream merges stay clean.
   `#P` for NIP-22 comments). `client.subscribeTimeline` passes partial results
   on only after half of its sub-requests ended, so the service sets the fork
   option `partialResults: true` (threshold 0). Without it the first rows came
-  after 4.2 s instead of < 1 s (2026-12-12 sync).
+  after 4.2 s instead of about 0.1 s (2026-12-12 sync: 107 ms after the
+  REQ, 24 ms after a refresh).
 
 - Remote-signer logins ignore Amber's refusals
   (`src/lib/nip46-unknown-refusal.ts`, a hook in `src/lib/nip46-pool.ts`, the key
@@ -439,6 +440,11 @@ list, the Android build, upstream CI's desktop jobs and `npm audit`.
   a bare `gh pr …` can reach `upstream` (CodyTseng/jumble). Check with
   `gh repo view --json nameWithOwner`. The setting lives in `.git/config`, so
   worktrees share it. Still pass `-R ChadFarrow/jumble` to every gh command.
+- **A sync PR merges with `--merge`, never `--squash`** (step 3 is for
+  fork work): a squash leaves upstream's commits out of `master`'s history,
+  so the next sync meets them again as conflicts. PR #18 (2026-12-12) was
+  the first sync merged this way; `git merge-base --is-ancestor
+  upstream/master master` must then be true.
 - **An upstream sync keeps these files.** `scripts/fork/checks.sh`,
   `fork-checks.yml` and this section are fork-only, so a merge of
   `upstream/master` keeps them (on a conflict in this `CLAUDE.md`, keep
