@@ -1338,6 +1338,28 @@ export default {
     'Unmute notifications': 'Réactiver les alertes de la note',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'Les notifications liées à cette note seront coupées uniquement sur cet appareil. Ce réglage ne sera pas synchronisé avec les autres appareils.',
-    'Note notifications muted': 'Alertes de la note coupées'
+    'Note notifications muted': 'Alertes de la note coupées',
+    'Your note': 'Votre note',
+    'Original note': 'Note originale',
+    'reacted to a note': 'a réagi à une note',
+    replied: 'a répondu',
+    'Reply preview': 'Réponse',
+    'reposted a note': 'a republié une note',
+    'voted in a poll': 'a voté dans un sondage',
+    'zapped a note': 'a envoyé un zap à une note',
+    'Successfully republished to optimal relays': 'Republication réussie sur les relais optimaux',
+    'Slash command': 'Commande slash',
+    Arguments: 'Arguments',
+    Required: 'Obligatoire',
+    Optional: 'Facultatif',
+    Scopes: 'Portées',
+    'Slash commands': 'Commandes slash',
+    'No slash commands found': 'Aucune commande slash trouvée',
+    'Saved commands': 'Commandes enregistrées',
+    Unsave: 'Retirer des éléments enregistrés',
+    'No saved commands yet': 'Aucune commande enregistrée pour le moment',
+    'Could not update saved commands': 'Impossible de mettre à jour les commandes enregistrées',
+    'Computing proof of work may take a long time.':
+      'Le calcul de la preuve de travail peut prendre beaucoup de temps.'
   }
 }

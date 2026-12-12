@@ -1336,6 +1336,29 @@ export default {
     'Unmute notifications': 'Beitragsmeldungen aktivieren',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'Mitteilungen zu diesem Beitrag werden nur auf diesem Gerät stummgeschaltet. Diese Einstellung wird nicht mit anderen Geräten synchronisiert.',
-    'Note notifications muted': 'Beitragsmeldungen stummgeschaltet'
+    'Note notifications muted': 'Beitragsmeldungen stummgeschaltet',
+    'Your note': 'Dein Beitrag',
+    'Original note': 'Ursprünglicher Beitrag',
+    'reacted to a note': 'hat auf einen Beitrag reagiert',
+    replied: 'hat geantwortet',
+    'Reply preview': 'Antwort',
+    'reposted a note': 'hat einen Beitrag erneut geteilt',
+    'voted in a poll': 'hat an einer Umfrage teilgenommen',
+    'zapped a note': 'hat einen Beitrag gezappt',
+    'Successfully republished to optimal relays':
+      'Erfolgreich auf optimalen Relays erneut veröffentlicht',
+    'Slash command': 'Slash-Befehl',
+    Arguments: 'Argumente',
+    Required: 'Erforderlich',
+    Optional: 'Optional',
+    Scopes: 'Geltungsbereiche',
+    'Slash commands': 'Slash-Befehle',
+    'No slash commands found': 'Keine Slash-Befehle gefunden',
+    'Saved commands': 'Gespeicherte Befehle',
+    Unsave: 'Speicherung aufheben',
+    'No saved commands yet': 'Noch keine gespeicherten Befehle',
+    'Could not update saved commands': 'Gespeicherte Befehle konnten nicht aktualisiert werden',
+    'Computing proof of work may take a long time.':
+      'Die Berechnung des Arbeitsnachweises kann lange dauern.'
   }
 }

@@ -1343,6 +1343,27 @@ export default {
     'Unmute notifications': 'Unmute note notifications',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.',
-    'Note notifications muted': 'Note notifications muted'
+    'Note notifications muted': 'Note notifications muted',
+    'Your note': 'Your note',
+    'Original note': 'Original note',
+    'reacted to a note': 'reacted to a note',
+    replied: 'replied',
+    'Reply preview': 'Reply',
+    'reposted a note': 'reposted a note',
+    'voted in a poll': 'voted in a poll',
+    'zapped a note': 'zapped a note',
+    'Successfully republished to optimal relays': 'Successfully republished to optimal relays',
+    'Slash command': 'Slash command',
+    Arguments: 'Arguments',
+    Required: 'Required',
+    Optional: 'Optional',
+    Scopes: 'Scopes',
+    'Slash commands': 'Slash commands',
+    'No slash commands found': 'No slash commands found',
+    'Saved commands': 'Saved commands',
+    Unsave: 'Unsave',
+    'No saved commands yet': 'No saved commands yet',
+    'Could not update saved commands': 'Could not update saved commands',
+    'Computing proof of work may take a long time.': 'Computing proof of work may take a long time.'
   }
 }

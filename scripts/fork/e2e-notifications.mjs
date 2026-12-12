@@ -36,6 +36,10 @@ const SLOW_MS = Number(process.env.JUMBLE_E2E_SLOW_MS ?? 8000)
 // Measured from the notification REQ: on a cold start the app first fetches
 // the account's relay list, which can take long when a default relay times out.
 const WATCH_MS = SLOW_MS + 6000
+// The first notifications must come well before the slow relay. 2026-12-12:
+// after the upstream merge that split the REQ in #p and #P, they came after
+// 4.2 s (a 6 s limit passed it); with partialResults they come in < 1 s.
+const FIRST_MS = Number(process.env.JUMBLE_E2E_FIRST_MS ?? 2500)
 
 const results = []
 const record = (name, ok, detail) => {
@@ -214,8 +218,8 @@ try {
     readRelays: subs.map((s) => s.url)
   })
   record(
-    `the first notifications show before the slow relay answers (< ${SLOW_MS - 2000} ms)`,
-    firstShown !== null && firstShown - reqStart < SLOW_MS - 2000,
+    `the first notifications show before the slow relay answers (< ${FIRST_MS} ms)`,
+    firstShown !== null && firstShown - reqStart < FIRST_MS,
     { msAfterReq: firstShown === null ? null : firstShown - reqStart }
   )
   record('the loading bar stays while the slow relay has not answered', loadingAtFirst === true)
@@ -262,8 +266,8 @@ try {
     await page.waitForTimeout(50)
   }
   record(
-    `after a refresh, notifications show before the slow relay answers (< ${SLOW_MS - 2000} ms)`,
-    req2 !== null && shown2 !== null && shown2 - req2 < SLOW_MS - 2000,
+    `after a refresh, notifications show before the slow relay answers (< ${FIRST_MS} ms)`,
+    req2 !== null && shown2 !== null && shown2 - req2 < FIRST_MS,
     { msAfterReq: req2 === null || shown2 === null ? null : shown2 - req2 }
   )
   last = await readList()

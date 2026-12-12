@@ -1315,6 +1315,27 @@ export default {
     'Unmute notifications': 'فعال کردن اعلان‌های یادداشت',
     'Notifications related to this note will be muted on this device only. This setting won’t sync to other devices.':
       'اعلان‌های مربوط به این یادداشت فقط در این دستگاه بی‌صدا می‌شوند. این تنظیم با دستگاه‌های دیگر همگام نمی‌شود.',
-    'Note notifications muted': 'اعلان‌های این یادداشت بی‌صدا هستند'
+    'Note notifications muted': 'اعلان‌های این یادداشت بی‌صدا هستند',
+    'Your note': 'یادداشت شما',
+    'Original note': 'یادداشت اصلی',
+    'reacted to a note': 'به یک یادداشت واکنش نشان داد',
+    replied: 'پاسخ داد',
+    'Reply preview': 'پاسخ',
+    'reposted a note': 'یادداشتی را بازنشر کرد',
+    'voted in a poll': 'در یک نظرسنجی رأی داد',
+    'zapped a note': 'به یادداشتی زپ فرستاد',
+    'Successfully republished to optimal relays': 'با موفقیت در رله‌های بهینه بازنشر شد',
+    'Slash command': 'فرمان اسلش',
+    Arguments: 'آرگومان‌ها',
+    Required: 'الزامی',
+    Optional: 'اختیاری',
+    Scopes: 'محدوده‌ها',
+    'Slash commands': 'فرمان‌های اسلش',
+    'No slash commands found': 'هیچ فرمان اسلشی پیدا نشد',
+    'Saved commands': 'فرمان\u200cهای ذخیره\u200cشده',
+    Unsave: 'لغو ذخیره',
+    'No saved commands yet': 'هنوز فرمانی ذخیره نشده است',
+    'Could not update saved commands': 'به\u200cروزرسانی فرمان\u200cهای ذخیره\u200cشده ممکن نبود',
+    'Computing proof of work may take a long time.': 'محاسبه اثبات کار ممکن است زمان زیادی ببرد.'
   }
 }

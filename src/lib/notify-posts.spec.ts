@@ -122,6 +122,17 @@ describe('bell notes in the notification list', () => {
     ).toBe(false)
   })
 
+  it('stay when "Hide indirect" is on', async () => {
+    const options = {
+      pubkey: ME,
+      mutePubkeySet: new Set<string>(),
+      hideIndirect: true,
+      meetsMinTrustScore: async () => true,
+      validateZapReceipt: async () => false
+    }
+    expect(await notificationFilter(note(BELLED, 1), options)).toBe(true)
+  })
+
   it('never reach a system notification', async () => {
     // Chad: "I don't really need Mac notifications." The processor that feeds
     // system notifications needs a p tag for the account; a bell note has none.

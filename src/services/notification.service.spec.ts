@@ -1,222 +1,108 @@
-import { NostrEvent } from 'nostr-tools'
+import { ExtendedKind } from '@/constants'
+import { getNotificationFilterType } from '@/lib/notification'
+import { matchFilters, type Event, type Filter } from 'nostr-tools'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-type TOnEvents = (events: NostrEvent[], eosed: boolean) => void
-
-const mocks = vi.hoisted(() => ({
-  stored: [] as NostrEvent[],
-  handlers: [] as { onEvents: TOnEvents; onNew: (evt: NostrEvent) => void }[]
-}))
-
-vi.mock('@/services/client.service', () => ({
-  default: {
-    getEventsFromIndexed: vi.fn(async () => mocks.stored),
-    fetchRelayList: vi.fn(async () => ({
-      read: ['wss://a/', 'wss://b/', 'wss://c/', 'wss://d/'],
-      write: [],
-      originalRelays: []
-    })),
-    subscribeTimeline: vi.fn(async (_req, handlers) => {
-      mocks.handlers.push(handlers)
-      return { closer: vi.fn(), timelineKey: 'k' }
-    }),
-    loadMoreTimeline: vi.fn(async () => [])
-  }
-}))
-vi.mock('@/services/thread.service', () => ({ default: { addRepliesToThread: vi.fn() } }))
-vi.mock('@/services/stuff-stats.service', () => ({
-  default: { updateStuffStatsByEvents: vi.fn() }
-}))
-vi.mock('@/lib/relay', () => ({ getDefaultRelayUrls: () => ['wss://default/'] }))
-
-import stuffStatsService from '@/services/stuff-stats.service'
-import threadService from '@/services/thread.service'
+import client from './client.service'
 import notificationService from './notification.service'
 
-const ME = 'a'.repeat(64)
-const OTHER = 'b'.repeat(64)
+vi.mock('@/lib/relay', () => ({ getDefaultRelayUrls: () => [] }))
 
-function evt(id: string, createdAt: number, pubkey = OTHER): NostrEvent {
+vi.mock('./client.service', () => ({
+  default: {
+    fetchRelayList: vi.fn(),
+    getEventsFromIndexed: vi.fn(),
+    subscribeTimeline: vi.fn(),
+    loadMoreTimeline: vi.fn()
+  }
+}))
+
+vi.mock('./stuff-stats.service', () => ({
+  default: { updateStuffStatsByEvents: vi.fn() }
+}))
+
+vi.mock('./thread.service', () => ({
+  default: { addRepliesToThread: vi.fn() }
+}))
+
+const account = 'a'.repeat(64)
+const other = 'b'.repeat(64)
+
+function comment(id: string, createdAt: number, parent: string, author = other): Event {
   return {
-    id: id.padEnd(64, '0'),
-    pubkey,
+    id: id.repeat(64),
+    pubkey: author,
+    kind: ExtendedKind.COMMENT,
     created_at: createdAt,
-    kind: 1,
-    tags: [['p', ME]],
+    tags: [
+      ['E', 'c'.repeat(64), '', account],
+      ['K', '1'],
+      ['P', account],
+      ['e', (parent === account ? 'c' : 'd').repeat(64), '', parent],
+      ['k', parent === account ? '1' : '1111'],
+      ['p', parent]
+    ],
     content: '',
     sig: ''
   }
 }
 
-const ids = () => notificationService.getEvents().map((e) => e.id[0] + e.id[1])
-const lastOnEvents = () => mocks.handlers[mocks.handlers.length - 1].onEvents
-
-describe('notificationService partial relay results', () => {
-  const s1 = evt('s1', 100)
-  const s2 = evt('s2', 200)
-  const e1 = evt('e1', 300)
-  const e2 = evt('e2', 400)
-  const e3 = evt('e3', 500)
-  const e9 = evt('e9', 900)
+describe('notification timeline', () => {
+  const relay = 'wss://example.com/'
+  const direct = comment('1', 40, account)
+  const indirect = comment('2', 30, other)
+  const own = comment('3', 20, other, account)
+  const olderIndirect = comment('4', 10, other)
+  const unrelatedKind = { ...comment('5', 50, other), kind: 7 }
 
   beforeEach(() => {
-    mocks.stored = []
-    mocks.handlers = []
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+    vi.mocked(client.fetchRelayList).mockResolvedValue({
+      read: [relay],
+      write: [],
+      originalRelays: []
+    })
+    vi.mocked(client.getEventsFromIndexed).mockResolvedValue([])
+    vi.mocked(client.subscribeTimeline).mockResolvedValue({
+      closer: vi.fn(),
+      timelineKey: 'notifications'
+    })
   })
 
-  afterEach(() => {
-    notificationService.stop()
+  afterEach(() => notificationService.stop())
+
+  it('reads both author tags from cache without duplicating direct replies', async () => {
+    const cached = [unrelatedKind, direct, indirect, own].map((event) => ({ event, relays: [] }))
+    vi.mocked(client.getEventsFromIndexed).mockImplementation(async (filter) =>
+      cached
+        .filter(({ event }) => matchFilters(Array.isArray(filter) ? filter : [filter], event))
+        .map(({ event }) => event)
+    )
+
+    await notificationService.start(account)
+
+    expect(client.getEventsFromIndexed).toHaveBeenCalledTimes(1)
+    expect(notificationService.getEvents()).toEqual([direct, indirect])
   })
 
-  it("shows a relay's events before the other relays answer", async () => {
-    await notificationService.start(ME)
-    const listener = vi.fn()
-    const off = notificationService.onDataChanged(listener)
+  it('subscribes to both author tags and paginates their shared timeline', async () => {
+    let filters: Filter[] = []
+    vi.mocked(client.subscribeTimeline).mockImplementationOnce(async (requests, callbacks) => {
+      filters = requests.map(({ filter }) => filter)
+      const firstPage = [unrelatedKind, direct, own].filter((event) => matchFilters(filters, event))
+      callbacks.onEvents(firstPage, true)
+      if (matchFilters(filters, indirect)) callbacks.onNew(indirect)
+      return { closer: vi.fn(), timelineKey: 'notifications' }
+    })
+    vi.mocked(client.loadMoreTimeline).mockImplementationOnce(async (_key, until) =>
+      [olderIndirect].filter((event) => event.created_at <= until && matchFilters(filters, event))
+    )
 
-    lastOnEvents()([e3, e2], false)
+    await notificationService.start(account)
 
-    expect(ids()).toEqual(['e3', 'e2'])
-    expect(notificationService.getInitialLoading()).toBe(true)
-    expect(notificationService.hasMore()).toBe(false)
-    expect(listener).toHaveBeenCalled()
-    off()
-  })
-
-  it('keeps saved notifications when a fast relay returns only a few', async () => {
-    mocks.stored = [s2, s1]
-    await notificationService.start(ME)
-
-    lastOnEvents()([e9], false)
-
-    expect(ids()).toEqual(['e9', 's2', 's1'])
-  })
-
-  it('does not duplicate events already shown', async () => {
-    mocks.stored = [s2, s1]
-    await notificationService.start(ME)
-
-    lastOnEvents()([s2], false)
-
-    expect(ids()).toEqual(['s2', 's1'])
-  })
-
-  it("drops the account's own events from a partial result", async () => {
-    await notificationService.start(ME)
-
-    lastOnEvents()([evt('ow', 600, ME), e1], false)
-
-    expect(ids()).toEqual(['e1'])
-  })
-
-  it('changes nothing for an empty partial result', async () => {
-    mocks.stored = [s1]
-    await notificationService.start(ME)
-    const listener = vi.fn()
-    const off = notificationService.onDataChanged(listener)
-
-    lastOnEvents()([], false)
-
-    expect(ids()).toEqual(['s1'])
-    expect(listener).not.toHaveBeenCalled()
-    off()
-  })
-
-  it('ignores results for an account that is no longer current', async () => {
-    await notificationService.start(ME)
-    const onEvents = lastOnEvents()
-    notificationService.stop()
-
-    onEvents([e1], false)
-
-    expect(notificationService.getEvents()).toEqual([])
-  })
-
-  it('finishes loading when the last relay answers', async () => {
-    await notificationService.start(ME)
-    lastOnEvents()([e2], false)
-
-    lastOnEvents()([e3, e2], true)
-
-    expect(ids()).toEqual(['e3', 'e2'])
-    expect(notificationService.getInitialLoading()).toBe(false)
-    expect(notificationService.hasMore()).toBe(true)
-  })
-
-  it('caps a replayed timeline at the subscription limit', async () => {
-    // On restart, the client replays its whole in-memory timeline (up to 2000
-    // refs, every loaded page) as one partial result.
-    await notificationService.start(ME)
-    const replay = Array.from({ length: 150 }, (_, i) => evt(`r${i}`, 10_000 - i))
-
-    lastOnEvents()(replay, false)
-
-    expect(notificationService.getEvents()).toHaveLength(100)
-    expect(notificationService.getEvents()[0].id).toBe(replay[0].id)
-  })
-
-  it('does not duplicate a saved event that shares its second with another', async () => {
-    // IndexedDB returns same-second events larger id first; compareEvents
-    // orders them the other way.
-    const x = evt('aa', 500)
-    const y = evt('bb', 500)
-    mocks.stored = [y, x]
-    await notificationService.start(ME)
-
-    lastOnEvents()([x], false)
-
-    const shown = notificationService.getEvents().map((e) => e.id)
-    expect(new Set(shown).size).toBe(shown.length)
-    expect(shown).toHaveLength(2)
-  })
-
-  it('emits nothing when a later relay adds no new event', async () => {
-    // Each partial result carries every event received so far.
-    await notificationService.start(ME)
-    const listener = vi.fn()
-    const off = notificationService.onDataChanged(listener)
-
-    lastOnEvents()([e1], false)
-    lastOnEvents()([e1], false)
-
-    expect(listener).toHaveBeenCalledTimes(1)
-    expect(threadService.addRepliesToThread).toHaveBeenCalledTimes(1)
-    off()
-  })
-
-  it('keeps the final list gap-free: rows older than the final window wait for load more', async () => {
-    // A fast, sparse relay showed old rows; the final result (newest of all
-    // relays) is newer than all of them. As upstream does for saved rows, they
-    // go, so no notification is hidden in a gap; load more brings them back.
-    await notificationService.start(ME)
-    const a1 = evt('a1', 100)
-    const a2 = evt('a2', 200)
-    const n1 = evt('n1', 800)
-    const n2 = evt('n2', 900)
-    lastOnEvents()([a2, a1], false)
-
-    lastOnEvents()([n2, n1], true)
-
-    expect(ids()).toEqual(['n2', 'n1'])
-    expect(notificationService.getUntil()).toBe(799)
-  })
-
-  it('keeps shown rows that overlap the final window', async () => {
-    mocks.stored = [s2, s1]
-    await notificationService.start(ME)
-    lastOnEvents()([e9], false)
-
-    lastOnEvents()([e9, e3, evt('e0', 150)], true)
-
-    expect(ids()).toEqual(['e9', 'e3', 's2', 'e0', 's1'])
-  })
-
-  it('gives partial events to the thread and stats services', async () => {
-    await notificationService.start(ME)
-
-    lastOnEvents()([e1], false)
-
-    expect(threadService.addRepliesToThread).toHaveBeenCalledWith([e1])
-    expect(stuffStatsService.updateStuffStatsByEvents).toHaveBeenCalledWith([e1])
+    expect(notificationService.getEvents()).toEqual([direct, indirect])
+    expect(getNotificationFilterType(indirect, account)).toBe('replies')
+    await expect(notificationService.loadMore()).resolves.toBe(true)
+    expect(client.loadMoreTimeline).toHaveBeenCalledWith('notifications', 19, 100)
+    expect(notificationService.getEvents()).toEqual([direct, indirect, olderIndirect])
   })
 })

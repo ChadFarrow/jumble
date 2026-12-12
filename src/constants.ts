@@ -8,6 +8,8 @@ import {
 
 export const JUMBLE_API_BASE_URL = 'https://api.jumble.social'
 
+export const SLOW_POW_WARNING_THRESHOLD = 20
+
 export const JUMBLE_BLOSSOM_SERVER = 'https://blossom.jumble.social/'
 
 export const RECOMMENDED_BLOSSOM_SERVERS = [
@@ -148,7 +150,7 @@ export const BIG_RELAY_URLS = [
   'wss://relay.ditto.pub/'
 ]
 
-export const SEARCHABLE_RELAY_URLS = ['wss://search.nos.today/', 'wss://search.nostrarchives.com/']
+export const SEARCHABLE_RELAY_URLS = ['wss://search.nos.today/']
 
 export const TRENDING_NOTES_RELAY_URLS = ['wss://trending.relays.land/']
 
@@ -185,8 +187,10 @@ export const ExtendedKind = {
   ENCRYPTION_KEY_ANNOUNCEMENT: 10044,
   DM_RELAYS: 10050,
   BLOSSOM_SERVER_LIST: 10063,
+  NIP_CD_INSTALLED_COMMANDS: 10992,
   FOLLOW_PACK: 39089,
   RELAY_REVIEW: 31987,
+  NIP_CD_COMMAND: 31992,
   GIT_REPOSITORY: 30617,
   GIT_REPOSITORY_STATE: 30618,
   GROUP_METADATA: 39000,
@@ -238,7 +242,8 @@ export const SUPPORTED_KINDS = [
   ExtendedKind.EXTERNAL_CONTENT_REACTION,
   kinds.CommunityDefinition,
   kinds.LiveEvent,
-  ExtendedKind.GROUP_METADATA
+  ExtendedKind.GROUP_METADATA,
+  ExtendedKind.NIP_CD_COMMAND
 ]
 
 export const DEFAULT_FEED_TABS: TFeedTabConfig[] = [
