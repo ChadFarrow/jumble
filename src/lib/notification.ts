@@ -1,6 +1,7 @@
 import { ExtendedKind, SUPPORTED_KINDS } from '@/constants'
 import { TNotificationFilter } from '@/types'
 import { kinds, NostrEvent } from 'nostr-tools'
+import { isNotifyPostEvent } from './notify-posts'
 import {
   getEmbeddedPubkeys,
   getEventAuthorPubkey,
@@ -33,6 +34,8 @@ export function getNotificationFilterType(
   if (event.kind === kinds.Highlights) return 'highlights'
   if (event.kind === ExtendedKind.POLL_RESPONSE) return 'pollResponses'
   if (event.kind === ExtendedKind.POLL) return 'mentions'
+  // Fork: a note from a belled person (it does not tag the account).
+  if (isNotifyPostEvent(event, pubkey)) return 'posts'
 
   if (
     ![kinds.ShortTextNote, ExtendedKind.COMMENT, ExtendedKind.VOICE_COMMENT].includes(event.kind)
@@ -91,7 +94,8 @@ export async function notificationFilter(
   if (
     mutePubkeySet.has(authorPubkey) ||
     (hideContentMentioningMutedUsers && isMentioningMutedUsers(event, mutePubkeySet)) ||
-    !(await meetsMinTrustScore(authorPubkey))
+    // Fork: the account chose to hear from a belled person, so no trust score.
+    (!isNotifyPostEvent(event, pubkey) && !(await meetsMinTrustScore(authorPubkey)))
   ) {
     return false
   }

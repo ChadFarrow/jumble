@@ -1,5 +1,6 @@
 import { ExtendedKind, SPECIAL_TRUST_SCORE_FILTER_ID } from '@/constants'
 import { getEventAuthorPubkey, isMentioningMutedUsers } from '@/lib/event'
+import { isNotifyPostEvent } from '@/lib/notify-posts'
 import { tagNameEquals } from '@/lib/tag'
 import { useContentPolicy } from '@/providers/ContentPolicyProvider'
 import { useMuteList } from '@/providers/MuteListProvider'
@@ -10,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { HighlightNotification } from './HighlightNotification'
 import { MentionNotification } from './MentionNotification'
 import { PollResponseNotification } from './PollResponseNotification'
+import { PostNotification } from './PostNotification'
 import { ReactionNotification } from './ReactionNotification'
 import { RepostNotification } from './RepostNotification'
 import { ZapNotification } from './ZapNotification'
@@ -44,8 +46,8 @@ export function NotificationItem({
         return
       }
 
-      // Check trust score
-      if (notification.kind !== kinds.Zap) {
+      // Check trust score (fork: not for a belled person, whom the account chose)
+      if (notification.kind !== kinds.Zap && !isNotifyPostEvent(notification, pubkey)) {
         const threshold = getMinTrustScore(SPECIAL_TRUST_SCORE_FILTER_ID.NOTIFICATIONS)
         if (!(await meetsMinTrustScore(authorPubkey, threshold))) {
           setCanShow(false)
@@ -80,6 +82,15 @@ export function NotificationItem({
   if (notification.kind === kinds.Reaction) {
     return (
       <ReactionNotification
+        notification={notification}
+        isNew={isNew}
+        onVisibilityChange={onVisibilityChange}
+      />
+    )
+  }
+  if (isNotifyPostEvent(notification, pubkey)) {
+    return (
+      <PostNotification
         notification={notification}
         isNew={isNew}
         onVisibilityChange={onVisibilityChange}

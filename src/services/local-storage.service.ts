@@ -42,6 +42,9 @@ import { kinds } from 'nostr-tools'
 
 type TProcessedSyncRequestIdMap = Record<string, number>
 
+// Fork: set once the saved notification tabs got the bell's 'posts' filter.
+const FORK_NOTIFICATION_POSTS_TAB_KEY = 'forkNotificationPostsTabAdded'
+
 class LocalStorageService {
   static instance: LocalStorageService
 
@@ -171,6 +174,9 @@ class LocalStorageService {
       window.localStorage.getItem(StorageKey.NOTIFICATION_TABS_VERSION) ?? '0'
     )
     const notificationTabsStr = window.localStorage.getItem(StorageKey.NOTIFICATION_TABS)
+    // Fork: saved tabs from before the bell get the 'posts' filter in All and
+    // the Posts tab once. A fork key, so an upstream tabs version cannot skip it.
+    const forkPostsTabAdded = window.localStorage.getItem(FORK_NOTIFICATION_POSTS_TAB_KEY) === '1'
     if (notificationTabsStr) {
       try {
         const parsed = JSON.parse(notificationTabsStr)
@@ -203,13 +209,18 @@ class LocalStorageService {
                       filter === 'pollResponses') ||
                     (notificationTabsVersion < 3 &&
                       defaultTab?.builtin === 'mentions' &&
-                      filter === 'highlights')
+                      filter === 'highlights') ||
+                    (!forkPostsTabAdded && defaultTab?.builtin === 'all' && filter === 'posts')
                 ),
                 hidden: tab.hidden === true,
                 builtin: defaultTab?.builtin
               }
             ]
           })
+          if (!forkPostsTabAdded && !valid.some((tab) => tab.id === 'posts')) {
+            const postsTab = DEFAULT_NOTIFICATION_TABS.find((tab) => tab.id === 'posts')
+            if (postsTab) valid.push({ ...postsTab, filters: [...postsTab.filters] })
+          }
           if (
             valid.length > 0 &&
             new Set(valid.map((tab) => tab.id)).size === valid.length &&
@@ -217,6 +228,10 @@ class LocalStorageService {
             valid.some((tab) => !tab.hidden)
           ) {
             this.notificationTabs = valid
+            if (!forkPostsTabAdded) {
+              // Fork: save the migrated tabs, or the next start (flag set) drops 'posts'.
+              window.localStorage.setItem(StorageKey.NOTIFICATION_TABS, JSON.stringify(valid))
+            }
           }
         }
       } catch {
@@ -224,6 +239,7 @@ class LocalStorageService {
       }
     }
     window.localStorage.setItem(StorageKey.NOTIFICATION_TABS_VERSION, '3')
+    window.localStorage.setItem(FORK_NOTIFICATION_POSTS_TAB_KEY, '1')
 
     const relaySetsStr = window.localStorage.getItem(StorageKey.RELAY_SETS)
     if (!relaySetsStr) {

@@ -114,7 +114,8 @@ export const DEFAULT_NOTIFICATION_FILTERS: TNotificationFilter[] = [
   'reposts',
   'zaps',
   'highlights',
-  'pollResponses'
+  'pollResponses',
+  'posts' // fork: notes from people with the bell on
 ]
 
 export const DEFAULT_NOTIFICATION_TABS: TNotificationTabConfig[] = [
@@ -131,7 +132,9 @@ export const DEFAULT_NOTIFICATION_TABS: TNotificationTabConfig[] = [
     label: 'Reactions',
     filters: ['likes', 'reposts', 'pollResponses']
   },
-  { id: 'zaps', builtin: 'zaps', label: 'Zaps', filters: ['zaps'] }
+  { id: 'zaps', builtin: 'zaps', label: 'Zaps', filters: ['zaps'] },
+  // Fork: notes from people with the bell on.
+  { id: 'posts', builtin: 'posts', label: 'Posts', filters: ['posts'] }
 ]
 
 export const ApplicationDataKey = {

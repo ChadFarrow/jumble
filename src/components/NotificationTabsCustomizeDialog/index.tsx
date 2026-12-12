@@ -36,6 +36,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import {
   ArrowLeft,
+  Bell,
   AtSign,
   GripVertical,
   Heart,
@@ -107,6 +108,14 @@ const FILTER_OPTIONS: {
     icon: Vote,
     activeClassName:
       'aria-pressed:bg-violet-400/10 aria-pressed:text-violet-400 aria-pressed:ring-violet-400/30'
+  },
+  {
+    // Fork: notes from people with the bell on.
+    value: 'posts',
+    label: 'Posts',
+    icon: Bell,
+    activeClassName:
+      'aria-pressed:bg-sky-400/10 aria-pressed:text-sky-400 aria-pressed:ring-sky-400/30'
   },
   {
     value: 'zaps',

@@ -2,7 +2,14 @@ import { NOTIFICATION_KINDS } from '@/lib/notification'
 import { compareEvents, getEventAuthorPubkey } from '@/lib/event'
 import { getDefaultRelayUrls } from '@/lib/relay'
 import { mergeTimelines } from '@/lib/timeline'
-import { NostrEvent } from 'nostr-tools'
+import {
+  getNotifyPostsSubscriptionSince,
+  isWantedNotifyPost,
+  TNotifyPostsItem
+} from '@/lib/notify-posts'
+import { TSubRequestFilter } from '@/types'
+import dayjs from 'dayjs'
+import { kinds, NostrEvent } from 'nostr-tools'
 import client from './client.service'
 import stuffStatsService from './stuff-stats.service'
 import threadService from './thread.service'
@@ -10,6 +17,9 @@ import threadService from './thread.service'
 export { NOTIFICATION_KINDS } from '@/lib/notification'
 
 const SUBSCRIPTION_LIMIT = 100
+// Fork: relays cannot leave out replies, so ask for more and keep the top-level
+// notes, or a few people who reply a lot push the others' notes out.
+const BELL_REQUEST_LIMIT = 300
 
 class NotificationService {
   static instance: NotificationService
@@ -21,6 +31,15 @@ class NotificationService {
   private subscriptionCloser: (() => void) | null = null
   private startPromise: Promise<void> | null = null
   private initialLoading = false
+
+  // Fork: notes of people with the bell on. They live apart from `events`,
+  // so the mentions EOSE (which replaces `events`) and `loadMore` keep them,
+  // and the bell subscription never holds the mentions list or its loading.
+  private notifyPostsItems: TNotifyPostsItem[] = []
+  private postEvents: NostrEvent[] = []
+  private postsCloser: (() => void) | null = null
+  private postsGeneration = 0
+  private mergedEvents: NostrEvent[] | null = null
 
   private dataChangedListeners = new Set<() => void>()
   private newEventListeners = new Set<(event: NostrEvent) => void>()
@@ -36,7 +55,30 @@ class NotificationService {
   }
 
   getEvents(): NostrEvent[] {
-    return this.events
+    if (this.postEvents.length === 0) return this.events
+    if (!this.mergedEvents) {
+      // Bell notes older than the loaded mentions wait for "load more", so the
+      // list shows no gap between them.
+      const until = this.until
+      const posts =
+        until === undefined ? this.postEvents : this.postEvents.filter((e) => e.created_at > until)
+      this.mergedEvents = mergeTimelines([this.events, posts])
+    }
+    return this.mergedEvents
+  }
+
+  /** Fork: set who has the bell on. Restarts only the bell subscription. */
+  setNotifyPostsItems(items: TNotifyPostsItem[]): void {
+    const key = (list: TNotifyPostsItem[]) =>
+      list
+        .map((item) => `${item.pubkey}:${item.since}`)
+        .sort()
+        .join(',')
+    if (key(items) === key(this.notifyPostsItems)) return
+    this.notifyPostsItems = items
+    if (this.currentPubkey) {
+      void this.startPosts(this.currentPubkey)
+    }
   }
 
   getInitialLoading(): boolean {
@@ -79,6 +121,7 @@ class NotificationService {
     this.stop()
     this.currentPubkey = pubkey
 
+    void this.startPosts(pubkey)
     this.startPromise = this._start(pubkey)
     try {
       await this.startPromise
@@ -92,6 +135,8 @@ class NotificationService {
       this.subscriptionCloser()
       this.subscriptionCloser = null
     }
+    this.stopPosts()
+    this.postEvents = []
     this.currentPubkey = null
     this.events = []
     this.timelineKey = undefined
@@ -110,6 +155,7 @@ class NotificationService {
     this.events = []
     this.timelineKey = undefined
     this.until = undefined
+    void this.startPosts(pubkey)
     await this._start(pubkey)
   }
 
@@ -225,6 +271,96 @@ class NotificationService {
     this.subscriptionCloser = closer
   }
 
+  private stopPosts(): void {
+    this.postsGeneration++
+    if (this.postsCloser) {
+      this.postsCloser()
+      this.postsCloser = null
+    }
+  }
+
+  private async startPosts(pubkey: string): Promise<void> {
+    this.stopPosts()
+    const generation = this.postsGeneration
+    const isCurrent = () => this.postsGeneration === generation && this.currentPubkey === pubkey
+    const items = this.notifyPostsItems
+    const sinceByPubkey = new Map(items.map((item) => [item.pubkey, item.since]))
+    const keep = (evt: NostrEvent) => isWantedNotifyPost(evt, sinceByPubkey, pubkey)
+
+    // Drop notes of people whose bell went off; keep the rest on screen.
+    this.postEvents = this.postEvents.filter(keep)
+    this.emitDataChanged()
+    if (items.length === 0) return
+
+    const filter = {
+      authors: items.map((item) => item.pubkey),
+      kinds: [kinds.ShortTextNote],
+      since: getNotifyPostsSubscriptionSince(items, dayjs().unix()),
+      limit: BELL_REQUEST_LIMIT
+    }
+
+    try {
+      const stored = (await client.getEventsFromIndexed(filter)).filter(keep)
+      if (!isCurrent()) return
+      this.addPostEvents(stored)
+    } catch {
+      // ignore
+    }
+
+    let subRequests: { urls: string[]; filter: { authors?: string[] } }[]
+    try {
+      // The outbox relays of the belled people, as the pinned feed does.
+      subRequests = await client.generateSubRequestsForPubkeys(filter.authors, pubkey)
+    } catch {
+      subRequests = [{ urls: getDefaultRelayUrls(), filter: { authors: filter.authors } }]
+    }
+    if (!isCurrent()) return
+
+    const { closer } = await client.subscribeTimeline(
+      subRequests.map(({ urls, filter: subFilter }) => ({
+        urls,
+        // TSubRequestFilter leaves out `since`, but _subscribeTimeline passes it on
+        // (and replaces it with a newer one from its own cache).
+        filter: {
+          ...subFilter,
+          kinds: filter.kinds,
+          since: filter.since,
+          limit: filter.limit
+        } as TSubRequestFilter
+      })),
+      {
+        // Each call carries every event so far; addPostEvents keeps only new ones.
+        onEvents: (events) => {
+          if (!isCurrent()) return
+          this.addPostEvents(events.filter(keep))
+        },
+        onNew: (event) => {
+          if (!isCurrent() || !keep(event)) return
+          // Not emitNewEvent: that feeds system notifications, and the bell is in-app only.
+          this.addPostEvents([event])
+        }
+      },
+      { needSaveToDb: true }
+    )
+    if (!isCurrent()) {
+      closer()
+      return
+    }
+    this.postsCloser = closer
+  }
+
+  private addPostEvents(events: NostrEvent[]): void {
+    if (events.length === 0) return
+    const known = new Set(this.postEvents.map((e) => e.id))
+    const fresh = events.filter((evt) => !known.has(evt.id))
+    if (fresh.length === 0) return
+    this.postEvents = mergeTimelines(
+      [this.postEvents, [...fresh].sort((a, b) => compareEvents(b, a))],
+      SUBSCRIPTION_LIMIT
+    )
+    this.emitDataChanged()
+  }
+
   private handleNewEvent(event: NostrEvent): void {
     const idx = this.events.findIndex((e) => compareEvents(e, event) <= 0)
     if (idx !== -1 && this.events[idx].id === event.id) {
@@ -256,6 +392,7 @@ class NotificationService {
   }
 
   private emitDataChanged(): void {
+    this.mergedEvents = null
     for (const listener of this.dataChangedListeners) {
       listener()
     }

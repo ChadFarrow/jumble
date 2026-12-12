@@ -19,6 +19,7 @@ import { KindFilterProvider } from '@/providers/KindFilterProvider'
 import { MediaUploadServiceProvider } from '@/providers/MediaUploadServiceProvider'
 import { MuteListProvider } from '@/providers/MuteListProvider'
 import { NostrProvider } from '@/providers/NostrProvider'
+import { NotifyPostsProvider } from '@/providers/NotifyPostsProvider'
 import { PinListProvider } from '@/providers/PinListProvider'
 import { PinnedUsersProvider } from '@/providers/PinnedUsersProvider'
 import { ScreenSizeProvider } from '@/providers/ScreenSizeProvider'
@@ -61,7 +62,9 @@ export default function App(): React.JSX.Element {
                                           <FeedProvider>
                                             <MediaUploadServiceProvider>
                                               <KindFilterProvider>
-                                                <PageManager />
+                                                <NotifyPostsProvider>
+                                                  <PageManager />
+                                                </NotifyPostsProvider>
                                                 <SystemNotificationPermissionPrompt />
                                                 <KeySyncRequestHandler />
                                                 <EmojiDetailDialog />

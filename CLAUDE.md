@@ -183,6 +183,39 @@ so upstream merges stay clean.
   falls back to the link (an HTML page, a dead server). It gets no link
   preview card. Not covered: markdown notes (`MarkdownContent`).
 
+- A bell on a profile (`src/components/Profile/NotifyBellButton.tsx`, next to
+  the star) puts that person's new notes in the in-app Notifications list
+  (Chad, 2026-12-12: "I just want the notifications to be in the app and not
+  the Mac"). Only top-level kind 1 notes: no replies, no reposts. A new bell
+  shows the person's notes of the last 24 h, then every new one. They show in
+  All (they count in the unread badge) and in a new Posts tab, as "posted a
+  new note" (`PostNotification.tsx`); the mute list applies, the trust score
+  does not. They never become a system notification: the service adds them
+  without `emitNewEvent`, and `NotificationProcessor` needs a `p` tag for the
+  account, which a bell note has not. A kind 1 in the list that does not tag
+  the account and has no parent is a bell note (`isNotifyPostEvent`,
+  classified `'posts'` in `getNotificationFilterType`).
+  Storage (`src/lib/notify-posts.ts`, `src/providers/NotifyPostsProvider.tsx`):
+  one NIP-78 event, kind 30078, d `jumble-notify-posts`, its content NIP-44
+  encrypted to the account itself (`{v:1, items:[{pubkey, since}]}`), so the
+  list follows the account to the laptop and nobody else sees it. NIP-51 has
+  no notify list (checked 2026-12-12); 10010 is the star (pinned feed).
+  A copy is in localStorage (`forkNotifyPosts:<pubkey>`), so the bell
+  subscription starts before any relay answers; the relay copy wins when it
+  is newer, and a toggle first waits for it. The bell needs a signer that can
+  encrypt (an npub login cannot turn it on).
+  The service (`src/services/notification.service.ts`) runs the bell
+  subscription apart from the mentions one: own array, own closer, started
+  without waiting, on the belled people's outbox relays
+  (`generateSubRequestsForPubkeys`), `since` the oldest bell (whole days, 30
+  days at most), limit 300 per REQ (relays cannot leave out replies; the list
+  keeps 100), saved to IndexedDB. A bell change restarts only
+  it. `getEvents()` merges both and holds back bell notes older than the
+  loaded mentions until "load more". Saved notification tabs get the
+  `posts` filter in All and the Posts tab once (`forkNotificationPostsTabAdded`
+  in `local-storage.service.ts`). New strings are English only (no locale
+  file edits, so upstream merges stay clean).
+
 ### Tests
 
 - Unit: `npm test`. Upstream's CI also runs `npm run lint` and `npm run build`.
@@ -205,8 +238,9 @@ so upstream merges stay clean.
   read-only with an npub (no key: it cannot publish; it sends REQs only), holds
   back one read relay's answer for 8 s in the main process and checks that the
   first notifications show before it. Env: `JUMBLE_E2E_NPUB`,
-  `JUMBLE_E2E_SLOW_RELAY` (default `wss://hist.nostr.land/`, must be one of the
-  npub's read relays), `JUMBLE_E2E_SLOW_MS` (default 8000). On a cold start with
+  `JUMBLE_E2E_SLOW_RELAY` (default `wss://relay.damus.io/`, must be one of the
+  npub's read relays; `hist.nostr.land` was the default until it left ChadF's
+  read relays, which failed two checks on 2026-12-12), `JUMBLE_E2E_SLOW_MS` (default 8000). On a cold start with
   no `unreachable-relays.json` the notification REQ comes about 10 s after the
   reload: the account's relay-list and profile requests go to `BIG_RELAY_URLS`,
   and the app waits for `wss://nos.lol/`, which gives no answer from Chad's home
@@ -260,6 +294,28 @@ so upstream merges stay clean.
   and the episode link stays a link. With the marking turned off it fails
   (checked 2026-12-06). Env: `JUMBLE_E2E_NOTE`, `JUMBLE_E2E_BLOB_HASH`,
   `JUMBLE_E2E_LINK`. Unit tests: `src/lib/blossom-blob.spec.ts`.
+- Bell, web build: `npx vite build --outDir <dir>`, then
+  `JUMBLE_E2E_WEB_DIR=<dir> node scripts/fork/e2e-notify-bell.mjs`. It serves
+  the build with `vite preview` on `localhost:4180`, starts headless Chrome
+  (muted, temporary profile, 1280x900) and uses two throwaway keys: A logs in
+  with its nsec, B posts to `JUMBLE_E2E_RELAYS` (default primal, offchain.pub,
+  ditto: they answer from the Mac mini; nos.lol does not). 17 checks: bell
+  on, A's encrypted list on the relay, B's new note in the unread count and
+  in Notifications (not B's reply, not B's note of 3 days ago), the Posts tab,
+  the one-time tab migration (it seeds upstream's four saved tabs first), the
+  profile row at 390 px (CDP `mobile: true`: no overflow, bell 24 px or more),
+  bell and note after a browser restart, the bell from the relay copy alone,
+  bell off. It closes the first-start "Enable system notifications?" dialog.
+- Bell, real app: `node scripts/fork/e2e-notify-bell-electron.mjs` (renderer
+  rebuilt first). Read-only npub login of a throwaway key with the bell list
+  in its local copy; checks that the bell REQ goes through the main relay pool
+  and that B's note reaches the unread count and the list. A second start keeps
+  IndexedDB and holds back every answer to the bell REQs: the note must still
+  show (from the saved copy; 38 ms on 2026-12-12). A live event counts
+  as new only when its `created_at` is after the second of the timeline's EOSE
+  (`_subscribeTimeline`), so a test waits 3 s after the REQ before it publishes.
+  Unit tests: `src/lib/notify-posts.spec.ts`,
+  `src/services/notification.service.bell.spec.ts`.
 - Real app on Linux with no keyring (the Ubuntu sandbox, under `xvfb-run -a`;
   2026-12-10): `npm ci` (npm 11.19) left `node_modules/electron` with no
   binary; `node node_modules/electron/install.js` downloads it. The dev app
@@ -406,6 +462,12 @@ pin, or adds one where there is none.
   `pointer-events: none`; then, found in review, an image under a dialog got
   image items). Pins: `src/__tests__/electron-context-menu.spec.ts`; real app:
   `e2e-context-menu.mjs`.
+- A second subscription in the notification service: the bell (2026-12-12).
+  The mentions EOSE replaces `events`, so bell notes live in their own array;
+  bell notes never go to `emitNewEvent` (system notifications). Pins:
+  `src/services/notification.service.bell.spec.ts`,
+  `src/lib/notify-posts.spec.ts`; real app: `e2e-notify-bell-electron.mjs`,
+  `e2e-notifications.mjs`.
 - A link to a picture with no file extension: the Blossom blob URL showed as
   a plain link (2026-12-06). Pins: `src/lib/blossom-blob.spec.ts`; real app:
   `e2e-blossom-blob.mjs`.

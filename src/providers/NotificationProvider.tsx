@@ -52,6 +52,10 @@ function getSystemNotificationDescription(type: TNotificationFilter, t: TFunctio
       return t('replied to your note')
     case 'quotes':
       return t('quoted your note')
+    case 'posts':
+      // Fork: bell notes never reach a system notification (they do not tag the
+      // account, and NotificationProcessor needs that tag); the list uses this text.
+      return t('posted a new note')
   }
 }
 
