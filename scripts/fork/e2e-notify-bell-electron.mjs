@@ -7,43 +7,21 @@
 //
 // Two throwaway keys. A is a read-only npub login (it cannot publish or
 // decrypt), so the test puts the bell list in A's local copy
-// (forkNotifyPosts:<A> in localStorage). B publishes one top-level note and
-// one reply to public relays (JUMBLE_E2E_RELAYS). Nothing uses Chad's keys.
-// The dev app uses the jumble-dev data folder: the test clears its IndexedDB
-// first and logs out (and removes the local bell copy) at the end.
-import { createRequire } from 'node:module'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
+// (forkNotifyPosts:<A> in localStorage). B's top-level note and reply go to a
+// relay on this machine, and so does every relay URL of the app
+// (local-relay.mjs): nothing reaches a public relay. Nothing uses Chad's keys.
+// The dev app runs with a throwaway data folder.
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19 } from 'nostr-tools'
-import { SimplePool, useWebSocketImplementation } from 'nostr-tools/pool'
-import WebSocket from 'ws'
+import { launchDevApp, makeProfile, startLocalRelay } from './local-relay.mjs'
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const require = createRequire(path.join(REPO, 'package.json'))
-const { _electron } = require('playwright-core')
-const electronPath = require('electron')
-
-const pkg = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8'))
-const UA = `JumbleChad-e2e/${pkg.version} (+https://github.com/ChadFarrow/jumble)`
-class UAWebSocket extends WebSocket {
-  constructor(url, protocols) {
-    super(url, protocols, { headers: { 'User-Agent': UA } })
-  }
-}
-useWebSocketImplementation(UAWebSocket)
-
-const RELAYS = (
-  process.env.JUMBLE_E2E_RELAYS ??
-  'wss://relay.primal.net/,wss://offchain.pub/,wss://relay.ditto.pub/'
-).split(',')
+const relay = await startLocalRelay()
+const profile = makeProfile()
 const skA = generateSecretKey()
 const skB = generateSecretKey()
 const A = getPublicKey(skA)
 const B = getPublicKey(skB)
 const now = () => Math.floor(Date.now() / 1000)
 const tag = Math.random().toString(36).slice(2, 8)
-const pool = new SimplePool()
 
 const results = []
 const record = (name, ok, detail) => {
@@ -52,24 +30,17 @@ const record = (name, ok, detail) => {
     `${ok ? 'PASS' : 'FAIL'} ${name}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`
   )
 }
-async function publishB(template) {
-  const event = finalizeEvent({ tags: [], ...template }, skB)
-  const settled = await Promise.allSettled(pool.publish(RELAYS, event))
-  if (!settled.some((s) => s.status === 'fulfilled')) throw new Error('no relay took the event')
-}
+const publishB = (template) => relay.add(finalizeEvent({ tags: [], ...template }, skB))
 
 const launch = () =>
-  _electron.launch({
-    executablePath: electronPath,
+  launchDevApp({
+    relay,
+    profile,
     args: [
-      REPO,
-      '--mute-audio',
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
       '--disable-background-timer-throttling'
-    ],
-    cwd: REPO,
-    env: { ...process.env, VITE_DEV_SERVER_URL: '' }
+    ]
   })
 let app = await launch()
 
@@ -81,12 +52,11 @@ try {
   await page.waitForLoadState('domcontentloaded')
 
   await app.evaluate(
-    async ({ BrowserWindow, ipcMain, shell, session }, { b }) => {
+    ({ BrowserWindow, ipcMain, shell }, { b }) => {
       shell.openExternal = async () => {}
       const w = BrowserWindow.getAllWindows()[0]
       w.setOpacity(0)
       w.setIgnoreMouseEvents(true)
-      await session.defaultSession.clearStorageData({ storages: ['indexdb'] })
       // Count the bell REQs that go through the main relay pool.
       const bellSubs = (globalThis.__bellSubs = [])
       const subscribe = ipcMain._invokeHandlers.get('relay:subscribe')
@@ -135,14 +105,18 @@ try {
   record('bell REQ goes through the main relay pool', bellSubs.length > 0, {
     urls: bellSubs.map((s) => s.url)
   })
+  // The app asked for its public relays, and the local relay answered.
+  record('public relay names reach the local relay', relay.hosts.has('relay.primal.net'), {
+    hosts: [...relay.hosts]
+  })
 
   // The timeline treats an event as new only when its created_at is after the
   // second of the EOSE (client.service.ts _subscribeTimeline): wait past it.
   await page.waitForTimeout(3000)
   const newNote = `electron bell note ${tag}`
   const replyNote = `electron bell reply ${tag}`
-  await publishB({ kind: 1, created_at: now(), content: newNote })
-  await publishB({
+  publishB({ kind: 1, created_at: now(), content: newNote })
+  publishB({
     kind: 1,
     created_at: now(),
     content: replyNote,
@@ -233,16 +207,9 @@ try {
 } catch (e) {
   record('test ran to the end', false, e.message.split('\n')[0])
 } finally {
-  await page
-    ?.evaluate((pk) => {
-      localStorage.removeItem('accounts')
-      localStorage.removeItem('currentAccount')
-      localStorage.removeItem(`forkNotifyPosts:${pk}`)
-    }, A)
-    .catch(() => {})
-  await page?.waitForTimeout(500).catch(() => {})
   await app.close().catch(() => {})
-  pool.close(RELAYS)
+  await relay.close()
+  profile.remove()
   record('no page errors', logs.length === 0, logs.length ? logs : undefined)
   const failed = results.filter((r) => !r.ok).length
   console.log(`DONE ${results.length - failed}/${results.length} passed`)

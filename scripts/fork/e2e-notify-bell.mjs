@@ -5,8 +5,8 @@
 //
 // Two throwaway keys: A is logged in (nsec in a temporary Chrome profile), B
 // posts. Nothing uses Chad's keys. B's notes and A's bell list (kind 30078,
-// NIP-44 to A itself) go to public relays (JUMBLE_E2E_RELAYS, default: the
-// app's big relays that answer from the Mac mini).
+// NIP-44 to A itself) go to a relay on this machine, and so does every relay
+// URL of the app (local-relay.mjs): nothing reaches a public relay.
 // Checks: bell on, the list on the relay, a new top-level note of B in the
 // unread count and in Notifications (not B's reply, not B's note from before
 // the bell window), the bell and the note after a browser restart, the bell
@@ -15,31 +15,16 @@ import { spawn } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync } from 'node:fs'
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, nip44 } from 'nostr-tools'
-import { SimplePool, useWebSocketImplementation } from 'nostr-tools/pool'
 import { chromium } from 'playwright-core'
-import WebSocket from 'ws'
-
-const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
-const UA = `JumbleChad-e2e/${pkg.version} (+https://github.com/ChadFarrow/jumble)`
-class UAWebSocket extends WebSocket {
-  constructor(url, protocols) {
-    super(url, protocols, { headers: { 'User-Agent': UA } })
-  }
-}
-useWebSocketImplementation(UAWebSocket)
+import { startLocalRelay } from './local-relay.mjs'
 
 const WEB_DIR = process.env.JUMBLE_E2E_WEB_DIR
 if (!WEB_DIR) throw new Error('Set JUMBLE_E2E_WEB_DIR to a web build folder')
 const PORT = Number(process.env.JUMBLE_E2E_PORT ?? 4180)
 const BASE = `http://localhost:${PORT}`
-const RELAYS = (
-  process.env.JUMBLE_E2E_RELAYS ??
-  'wss://relay.primal.net/,wss://offchain.pub/,wss://relay.ditto.pub/'
-).split(',')
 const CHROME =
-  process.env.JUMBLE_E2E_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const PROFILE = join(
   process.env.TMPDIR ?? tmpdir(),
   `chrome-${process.env.CLAUDE_CODE_SESSION_ID ?? process.pid}-bell`
@@ -52,7 +37,7 @@ const A = getPublicKey(skA)
 const B = getPublicKey(skB)
 const now = () => Math.floor(Date.now() / 1000)
 const tag = Math.random().toString(36).slice(2, 8)
-const pool = new SimplePool()
+const relay = await startLocalRelay()
 const results = []
 const check = (name, ok, detail = '') => {
   results.push({ name, ok })
@@ -60,17 +45,10 @@ const check = (name, ok, detail = '') => {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-async function publishB(template) {
-  const event = finalizeEvent({ tags: [], ...template }, skB)
-  const settled = await Promise.allSettled(pool.publish(RELAYS, event))
-  const okCount = settled.filter((s) => s.status === 'fulfilled').length
-  if (okCount === 0) throw new Error(`no relay took ${template.kind}`)
-  return event
-}
+const publishB = (template) => relay.add(finalizeEvent({ tags: [], ...template }, skB))
 
-async function bellListOnRelay() {
-  const events = await pool.querySync(RELAYS, { kinds: [30078], authors: [A], '#d': [D_TAG] })
-  const latest = events.sort((a, b) => b.created_at - a.created_at)[0]
+function bellListOnRelay() {
+  const [latest] = relay.query({ kinds: [30078], authors: [A], '#d': [D_TAG] })
   if (!latest) return null
   const key = nip44.getConversationKey(skA, A)
   return JSON.parse(nip44.decrypt(latest.content, key)).items.map((i) => i.pubkey)
@@ -80,7 +58,7 @@ async function launch() {
   return chromium.launchPersistentContext(PROFILE, {
     executablePath: CHROME,
     headless: true,
-    args: ['--mute-audio', '--disable-features=MacAppCodeSignClone'],
+    args: ['--mute-audio', '--disable-features=MacAppCodeSignClone', ...relay.chromiumArgs],
     viewport: { width: 1280, height: 900 }
   })
 }
@@ -134,13 +112,13 @@ try {
   await sleep(2500)
   rmSync(PROFILE, { recursive: true, force: true })
 
-  await publishB({
+  publishB({
     kind: 0,
     created_at: now(),
     content: JSON.stringify({ name: `Bell Test ${tag}` })
   })
   const oldNote = `old bell note ${tag}`
-  await publishB({ kind: 1, created_at: now() - 3 * 86400, content: oldNote })
+  publishB({ kind: 1, created_at: now() - 3 * 86400, content: oldNote })
 
   context = await launch()
   let page = context.pages()[0] ?? (await context.newPage())
@@ -192,8 +170,14 @@ try {
   await bell(page).click()
   check('bell turns on', await waitPressed(page, true))
   await sleep(2000)
-  const listOn = await bellListOnRelay()
+  const listOn = bellListOnRelay()
   check('bell list on the relay holds B (encrypted)', !!listOn?.includes(B), JSON.stringify(listOn))
+  // The app asked for its public relays, and the local relay answered.
+  check(
+    'public relay names reach the local relay',
+    relay.hosts.has('relay.primal.net'),
+    [...relay.hosts].join(' ')
+  )
   await page.screenshot({ path: join(WEB_DIR, '..', 'bell-on.png') })
 
   // 2. A new note of B reaches the unread count and the list; a reply does not.
@@ -201,8 +185,8 @@ try {
   await sleep(3000)
   const newNote = `new bell note ${tag}`
   const replyNote = `reply bell note ${tag}`
-  await publishB({ kind: 1, created_at: now(), content: newNote })
-  await publishB({
+  publishB({ kind: 1, created_at: now(), content: newNote })
+  publishB({
     kind: 1,
     created_at: now(),
     content: replyNote,
@@ -281,7 +265,7 @@ try {
   await bell(page).click()
   check('bell turns off', await waitPressed(page, false))
   await sleep(2000)
-  const listOff = await bellListOnRelay()
+  const listOff = bellListOnRelay()
   check('bell list on the relay is empty', Array.isArray(listOff) && listOff.length === 0)
   await openNotifications(page)
   await sleep(5000)
@@ -290,7 +274,7 @@ try {
   if (context) await context.close().catch(() => {})
   rmSync(PROFILE, { recursive: true, force: true })
   preview.kill('SIGTERM')
-  pool.close(RELAYS)
+  await relay.close()
 }
 
 const failed = results.filter((r) => !r.ok).length

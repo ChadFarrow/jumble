@@ -85,6 +85,7 @@
 # local servers on 127.0.0.1 and mock the relays. Elsewhere (CI on Linux), or
 # when sandbox-exec refuses to start (a shell that is already sandboxed), the
 # steps run as they are, the net step does not run, and the summary says so.
+# The unit tests are blocked there too: vitest.config.ts loads loopback-only.cjs.
 #
 # No secrets: the caller's environment passes through. This file
 # unsets every VITE_* name (Vite loads them into the build, for example
