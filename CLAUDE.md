@@ -233,10 +233,12 @@ so upstream merges stay clean.
   a logout and SIGTERM close the window as before. In full screen the window
   leaves it first. The X pauses video and audio (also YouTube), but not
   picture-in-picture; minimize and Cmd+H let them play. Linux and Windows are
-  not changed. `backgroundThrottling` stays at its default: a system
-  notification came 0.1 s after the event with the window hidden for 3 s, and
-  0.2 s after it when hidden for 5.5 min (Chromium's strong timer throttling
-  starts at 5 min). Hidden and quiet, the app uses 0.06% CPU (open: 4%).
+  not changed. `backgroundThrottling` stays at its default: a page
+  hidden for more than 5 min got 0.09 timer ticks/s (of 1), and a system
+  notification still came 0.01 to 0.2 s after the event, because relay events
+  come by IPC, not by a timer. Dev app, 2026-12-19, open and hidden: 0.06% CPU
+  hidden and 4% open with no traffic, about 9.5% for both with a note every
+  2 s; 185 MB hidden (180 to 370 MB open, 89 MB with the window destroyed).
   electron-updater's `quitAndInstall` closes the windows before `before-quit`,
   so it would need `before-quit-for-update`; the fork has no updater.
 
