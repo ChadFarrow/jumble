@@ -20,6 +20,8 @@ export default defineConfig({
     }
   },
   test: {
-    include: ['src/**/*.spec.ts']
+    include: ['src/**/*.spec.ts'],
+    // Fork: a unit test reaches this machine only, also in CI and on Linux.
+    setupFiles: ['./scripts/fork/loopback-only.cjs']
   }
 })

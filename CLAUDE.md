@@ -234,6 +234,22 @@ so upstream merges stay clean.
 
 ### Tests
 
+- **No test posts to a public relay, also not from a throwaway key** (Chad,
+  2026-12-19). Put `~/Vibe/vibe-kit/test-net/local-only.sh --test` in front of
+  `npm test` and of the e2e scripts below that use a local relay
+  (`e2e-notify-bell.mjs`, `e2e-notify-bell-electron.mjs`,
+  `e2e-nostrconnect.mjs`). The other e2e scripts read public relays with a
+  read-only npub or no login, so they cannot sign an event: they need
+  `local-only.sh --open` (Chad gets a box).
+- The local relay: `scripts/fork/local-relay.mjs` (`startLocalRelay`,
+  `makeProfile`, `launchDevApp`). Every host name but localhost is this one TLS
+  relay on 127.0.0.1, in Chromium (`--host-resolver-rules`) and in the Electron
+  main process (`local-net.cjs`, loaded with `electron -r`, which also puts the
+  data folder in a temp folder). So the app keeps its own relay URLs, and no list
+  in a test can miss one. A new e2e script that logs in with a key uses it.
+- Unit tests guard themselves: `vitest.config.ts` (an upstream file, one fork
+  line) loads `scripts/fork/loopback-only.cjs`, a copy of the kit's file, so
+  CI and Linux are covered too. Pin: `src/__tests__/loopback-only.spec.ts`.
 - Unit: `npm test`. Upstream's CI also runs `npm run lint` and `npm run build`.
   `bash scripts/fork/checks.sh` runs all three, plus the Electron typecheck, the
   way CI does (see "Merging: no review gate").
@@ -277,8 +293,8 @@ so upstream merges stay clean.
   events. It deletes the file at the end. Env: `JUMBLE_E2E_NPUB` (default
   ChadF), `JUMBLE_E2E_DEAD_RELAY`, `JUMBLE_E2E_LIVE_RELAY`.
 - Real app, remote signer: `node scripts/fork/e2e-nostrconnect.mjs` (renderer
-  rebuilt first). The script plays the signer with a throwaway key (it refuses
-  `sign_event`, so the app publishes nothing; it sends only kind 24133 events)
+  rebuilt first; local relay). The script plays the signer with a throwaway key
+  (it refuses `sign_event`, so the app publishes nothing)
   and logs in by the QR (it reads the `nostrconnect://` URI from the page) and by
   a `bunker://` link on `wss://relay.powr.build/`. The `-amber` scenarios add a
   second signer of the same key that refuses first with Amber's texts, and
@@ -313,9 +329,8 @@ so upstream merges stay clean.
 - Bell, web build: `npx vite build --outDir <dir>`, then
   `JUMBLE_E2E_WEB_DIR=<dir> node scripts/fork/e2e-notify-bell.mjs`. It serves
   the build with `vite preview` on `localhost:4180`, starts headless Chrome
-  (muted, temporary profile, 1280x900) and uses two throwaway keys: A logs in
-  with its nsec, B posts to `JUMBLE_E2E_RELAYS` (default primal, offchain.pub,
-  ditto: they answer from the Mac mini; nos.lol does not). 17 checks: bell
+  (`CHROME_PATH`, muted, temporary profile, 1280x900) and uses two throwaway
+  keys on the local relay: A logs in with its nsec, B posts. 18 checks: bell
   on, A's encrypted list on the relay, B's new note in the unread count and
   in Notifications (not B's reply, not B's note of 3 days ago), the Posts tab,
   the one-time tab migration (it seeds upstream's four saved tabs first), the

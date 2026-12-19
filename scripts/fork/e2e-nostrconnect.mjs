@@ -9,7 +9,8 @@
 // secret) to the URI's relays. For bunker://, it pastes its own link and
 // answers the app's connect. It answers get_public_key, switch_relays and
 // ping, and refuses sign_event, so the app can publish nothing for the
-// throwaway account. It sends only kind 24133 events (ephemeral, encrypted).
+// throwaway account. All relay URLs, the app's and the signer's, reach a relay
+// on this machine (local-relay.mjs): nothing goes to a public relay.
 //
 // "Amber" scenarios: a second signer with the same key refuses every request
 // at once, with Amber's texts ("invalid secret" for connect, "no permission"
@@ -18,22 +19,20 @@
 // ignore the refusals (src/lib/nip46-unknown-refusal.ts), say so in the
 // console, and log in.
 //
-// The dev app uses the jumble-dev data folder. The test logs out before each
-// scenario and at the end.
+// The dev app runs with a throwaway data folder. The test logs out before each
+// scenario.
 //
 // Env:
 //   JUMBLE_E2E_SCAN_DELAY_MS  QR scenarios: wait between the QR showing and the
 //                             answer (default 3000: a person needs time to scan)
 //   JUMBLE_E2E_SCENARIOS      comma list of scenario names (default: all)
-import { createRequire } from 'node:module'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { finalizeEvent, generateSecretKey, getPublicKey, nip44 } from 'nostr-tools'
+import { SimplePool, useWebSocketImplementation } from 'nostr-tools/pool'
+import { launchDevApp, makeProfile, startLocalRelay } from './local-relay.mjs'
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const require = createRequire(path.join(REPO, 'package.json'))
-const { _electron } = require('playwright-core')
-const electronPath = require('electron')
-const { generateSecretKey, getPublicKey, finalizeEvent, nip44, SimplePool } = require('nostr-tools')
+const relay = await startLocalRelay()
+useWebSocketImplementation(relay.WebSocket)
+const profile = makeProfile()
 
 const SCAN_DELAY_MS = Number(process.env.JUMBLE_E2E_SCAN_DELAY_MS ?? 3000)
 const BUNKER_RELAY = 'wss://relay.powr.build/'
@@ -137,17 +136,14 @@ async function startSigner({ relays, amber, switchRelays, bunkerSecret, realDela
   return { pk, requests, send, close: () => pool.destroy() }
 }
 
-const app = await _electron.launch({
-  executablePath: electronPath,
+const app = await launchDevApp({
+  relay,
+  profile,
   args: [
-    REPO,
-    '--mute-audio',
     '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',
     '--disable-background-timer-throttling'
-  ],
-  cwd: REPO,
-  env: { ...process.env, VITE_DEV_SERVER_URL: '' }
+  ]
 })
 
 const logs = []
@@ -278,11 +274,14 @@ try {
   }
 } finally {
   if (logs.length) console.log(logs.slice(-30).join('\n'))
-  try {
-    if (page) await logOut()
-  } catch {}
   await app.close()
+  await relay.close()
+  profile.remove()
 }
+// The app asked for its public relays, and the local relay answered.
+record('public relay names reach the local relay', relay.hosts.has('relay.primal.net'), {
+  hosts: [...relay.hosts]
+})
 const failed = results.filter((r) => !r.ok).length
 console.log(`\n${results.length - failed}/${results.length} passed`)
 process.exit(failed ? 1 : 0)
