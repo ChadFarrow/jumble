@@ -223,6 +223,23 @@ so upstream merges stay clean.
   in `local-storage.service.ts`). New strings are English only (no locale
   file edits, so upstream merges stay clean).
 
+- The red X and Cmd+W hide the window on macOS, as in Mail (Chad, 2026-12-19;
+  `electron/main/hide-on-close.ts`, wired in `electron/main/index.ts`). The page
+  stays loaded, so the Dock icon, a second start or a click on a notification
+  shows the same page at the same scroll position, and **asks for no password**:
+  the password of a protected key is asked at a page load only, so never reload
+  or recreate the window on show. The one reload is for a page that crashed
+  while hidden. `before-quit` sets `quitting`, so Cmd+Q, Quit in the Dock menu,
+  a logout and SIGTERM close the window as before. In full screen the window
+  leaves it first. The X pauses video and audio (also YouTube), but not
+  picture-in-picture; minimize and Cmd+H let them play. Linux and Windows are
+  not changed. `backgroundThrottling` stays at its default: a system
+  notification came 0.1 s after the event with the window hidden for 3 s, and
+  0.2 s after it when hidden for 5.5 min (Chromium's strong timer throttling
+  starts at 5 min). Hidden and quiet, the app uses 0.06% CPU (open: 4%).
+  electron-updater's `quitAndInstall` closes the windows before `before-quit`,
+  so it would need `before-quit-for-update`; the fork has no updater.
+
 - **Upstream sync (2026-12-12, 17 commits).** Upstream c01a91ad moved the
   mute, trust and "Hide indirect" checks from `NotificationItem` into
   `notificationFilter` (`useNotificationFilter`): fork exceptions for bell
@@ -337,6 +354,23 @@ so upstream merges stay clean.
   profile row at 390 px (CDP `mobile: true`: no overflow, bell 24 px or more),
   bell and note after a browser restart, the bell from the relay copy alone,
   bell off. It closes the first-start "Enable system notifications?" dialog.
+- Real app, hide on X: `node scripts/fork/e2e-hide-on-close.mjs` (macOS, renderer
+  rebuilt first; local relay, ncryptsec login of a throwaway key). Red X, Cmd+W,
+  the Dock (`open` sends the same event), a second start, a notification and a
+  click on it, full screen, a crash while hidden, and three quits while hidden
+  (Cmd+Q, SIGTERM, the quit Apple event of the Dock and a logout). It takes the
+  keyboard focus and switches the Space for about 3 s. Run it alone: `open`
+  goes to any app that runs from this `node_modules/electron`. Do not give it the
+  `--disable-background*` flags: they hide the throttling.
+  **Playwright cannot test a hidden window:** it emulates focus on every page
+  (`Emulation.setFocusEmulationEnabled`), so the hidden page says `visible` and
+  `hasFocus()`, the app sends no system notification, and nothing is throttled
+  (2026-12-19: 0 notifications in 90 s, which looked like an app bug). Use
+  `launchBareApp` of `local-relay.mjs`, which attaches no debugger. Also:
+  `SecretsStore.load()` returns the bundle of the app start, also after a page
+  reload, so a test that saves a key must start the app again; and macOS sends
+  the `hide` event for a covered window too.
+  Unit tests: `src/__tests__/hide-on-close.spec.ts`.
 - Bell, real app: `node scripts/fork/e2e-notify-bell-electron.mjs` (renderer
   rebuilt first). Read-only npub login of a throwaway key with the bell list
   in its local copy; checks that the bell REQ goes through the main relay pool
@@ -510,6 +544,9 @@ pin, or adds one where there is none.
 - A link to a picture with no file extension: the Blossom blob URL showed as
   a plain link (2026-12-06). Pins: `src/lib/blossom-blob.spec.ts`; real app:
   `e2e-blossom-blob.mjs`.
+- A window that only hides must still close when the app quits, and must not
+  load its page again (a reload asks for the password). Pins:
+  `src/__tests__/hide-on-close.spec.ts`; real app: `e2e-hide-on-close.mjs`.
 - An upstream release that replaces Jumble Chad: db53bdd (the updater runs only
   with an `app-update.yml`; the fork's build config has no publish target).
   Pins: `src/__tests__/update-config.spec.ts`,
