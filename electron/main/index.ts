@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import path from 'node:path'
 import { attachContextMenu } from './context-menu.js'
+import { attachHideOnClose, showWindow } from './hide-on-close.js'
 import { registerIpcHandlers, unregisterIpcHandlers } from './ipc.js'
 import { MediaServer } from './media-server.js'
 import { PasswordCrypto } from './password-crypto.js'
@@ -68,6 +69,7 @@ if (!app.isPackaged) {
 }
 
 let win: BrowserWindow | null = null
+let quitting = false
 const gotSingleInstanceLock = app.requestSingleInstanceLock()
 const manager = new RelayManager()
 // The encryption backend for the on-disk stores is chosen at startup:
@@ -127,6 +129,7 @@ function createWindow() {
   })
 
   attachWindowStatePersistence(win)
+  attachHideOnClose(win, () => quitting)
   attachContextMenu(win, () => rendererOrigin)
   manager.attachWindow(win)
   updater.attachWindow(win)
@@ -180,10 +183,7 @@ if (!gotSingleInstanceLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (!win) return
-    if (win.isMinimized()) win.restore()
-    win.show()
-    win.focus()
+    if (win) showWindow(win)
   })
 
   app.whenReady().then(async () => {
@@ -258,7 +258,8 @@ if (!gotSingleInstanceLock) {
     updater.start()
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+      if (win) showWindow(win)
+      else createWindow()
     })
   })
 }
@@ -275,6 +276,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  quitting = true
   if (app.isReady()) session.defaultSession.flushStorageData()
   void rendererStorage?.flush().catch((error) => {
     console.error('Failed to flush renderer storage snapshot:', error)

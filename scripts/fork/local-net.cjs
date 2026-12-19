@@ -44,3 +44,25 @@ tls.connect = function (...args) {
   if (args[0] && typeof args[0] === 'object') args[0] = { ...args[0], rejectUnauthorized: false }
   return tlsConnect.apply(this, args)
 }
+
+// For launchBareApp (local-relay.mjs): runs a function of the test in the main
+// process or in the page, with no debugger attached.
+if (process.send) {
+  process.on('message', async ({ id, where, code, arg }) => {
+    const electron = require('electron')
+    try {
+      const value =
+        where === 'main'
+          ? await (0, eval)(`(${code})`)(electron, arg)
+          : await electron.BrowserWindow.getAllWindows()[0].webContents.executeJavaScript(
+              `(${code})(${JSON.stringify(arg)})`,
+              true
+            )
+      process.send({ id, value })
+    } catch (error) {
+      process.send({ id, error: String(error?.message ?? error) })
+    }
+  })
+  // The test is gone: do not stay behind.
+  process.on('disconnect', () => app.quit())
+}

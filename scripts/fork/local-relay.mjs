@@ -9,7 +9,7 @@
 // speaks TLS with a certificate of its own, so `wss://relay.primal.net/` works
 // unchanged. One store stands behind all URLs, but an ephemeral event (kind
 // 24133, remote signers) reaches only the REQs on the host it was sent to.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:https'
 import { createRequire } from 'node:module'
@@ -206,4 +206,58 @@ export function devAppCommand({ relay, profile, args = [] }) {
 export function launchDevApp(options) {
   const require = createRequire(path.join(REPO, 'package.json'))
   return require('playwright-core')._electron.launch(devAppCommand(options))
+}
+
+/** The dev app with no Playwright. Playwright emulates focus on every page
+ * (Emulation.setFocusEmulationEnabled), so a hidden page still says it is
+ * visible and focused: the app then sends no system notification, and
+ * Chromium throttles nothing. Use this one to test a hidden window.
+ * `main(fn, arg)` calls fn(electron, arg) in the main process, `page(fn, arg)`
+ * calls fn(arg) in the page. Both send the source of fn, so it sees no
+ * variable of the script. */
+export function launchBareApp(options) {
+  const { executablePath, args, cwd, env } = devAppCommand(options)
+  const child = spawn(executablePath, args, {
+    cwd,
+    env,
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc']
+  })
+  const calls = new Map()
+  let nextId = 0
+  const settleAll = () => {
+    calls.forEach(({ reject }) => reject(new Error('the app ended')))
+    calls.clear()
+  }
+  child.on('message', ({ id, value, error }) => {
+    const call = calls.get(id)
+    calls.delete(id)
+    if (error) call?.reject(new Error(error))
+    else call?.resolve(value)
+  })
+  const exited = new Promise((resolve) =>
+    child.on('exit', (code, signal) => {
+      settleAll()
+      resolve({ code, signal })
+    })
+  )
+  const call = (where) => (fn, arg) =>
+    new Promise((resolve, reject) => {
+      if (!child.connected) return reject(new Error('the app ended'))
+      const id = nextId++
+      calls.set(id, { resolve, reject })
+      child.send({ id, where, code: String(fn), arg })
+    })
+  const main = call('main')
+  return {
+    pid: child.pid,
+    exited,
+    main,
+    page: call('page'),
+    close: async () => {
+      if (child.connected) await main(({ app }) => app.quit()).catch(() => {})
+      const timer = setTimeout(() => child.kill('SIGKILL'), 10000)
+      await exited
+      clearTimeout(timer)
+    }
+  }
 }
