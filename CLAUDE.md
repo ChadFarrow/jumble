@@ -242,6 +242,18 @@ so upstream merges stay clean.
   electron-updater's `quitAndInstall` closes the windows before `before-quit`,
   so it would need `before-quit-for-update`; the fork has no updater.
 
+- A video plays only on a click, and with sound (Chad, 2026-12-24: "I only want
+  to play videos when I click on them"). Two fork defaults: Autoplay is off
+  (`local-storage.service.ts`; the switch in Settings > General stays), and
+  `muteMedia` starts as `false` (`UserPreferencesProvider.tsx`; upstream starts
+  muted). The switch is stored under the fork key `forkAutoplay`, so an
+  `autoplay` = `true` from before does not count. With the switch on, videos
+  start with sound. A mute in one player still holds for all until the next
+  start. YouTube can remember a mute, so the shim page (`media-server.ts`) sets
+  the mute state when the player is ready. The click on "Click to load YouTube
+  video" (Media auto-load off, Markdown notes) also plays it (`playOnReady`,
+  desktop player only); "Show media" only shows, then a click plays.
+
 - **Upstream sync (2026-12-12, 17 commits).** Upstream c01a91ad moved the
   mute, trust and "Hide indirect" checks from `NotificationItem` into
   `notificationFilter` (`useNotificationFilter`): fork exceptions for bell
@@ -257,7 +269,7 @@ so upstream merges stay clean.
   2026-12-19). Put `~/Vibe/vibe-kit/test-net/local-only.sh --test` in front of
   `npm test` and of the e2e scripts below that use a local relay
   (`e2e-notify-bell.mjs`, `e2e-notify-bell-electron.mjs`,
-  `e2e-nostrconnect.mjs`). The other e2e scripts read public relays with a
+  `e2e-nostrconnect.mjs`, `e2e-click-to-play.mjs`). The other e2e scripts read public relays with a
   read-only npub or no login, so they cannot sign an event: they need
   `local-only.sh --open` (Chad gets a box).
 - The local relay: `scripts/fork/local-relay.mjs` (`startLocalRelay`,
@@ -373,6 +385,10 @@ so upstream merges stay clean.
   reload, so a test that saves a key must start the app again; and macOS sends
   the `hide` event for a covered window too.
   Unit tests: `src/__tests__/hide-on-close.spec.ts`.
+- Real app, click to play: `node scripts/fork/e2e-click-to-play.mjs` (renderer
+  rebuilt first; local relay, needs `ffmpeg`; about 25 s, three apps at once).
+  Video files and a fake YouTube API come from the local relay (`serve` of
+  `startLocalRelay`). Unit tests: `src/providers/media-defaults.spec.ts`.
 - Bell, real app: `node scripts/fork/e2e-notify-bell-electron.mjs` (renderer
   rebuilt first). Read-only npub login of a throwaway key with the bell list
   in its local copy; checks that the bell REQ goes through the main relay pool

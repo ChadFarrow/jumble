@@ -36,7 +36,7 @@ export const StorageKey = {
   LAST_READ_NOTIFICATION_TIME_MAP: 'lastReadNotificationTimeMap',
   MUTED_NOTE_NOTIFICATIONS: 'mutedNoteNotifications',
   ACCOUNT_FEED_INFO_MAP: 'accountFeedInfoMap',
-  AUTOPLAY: 'autoplay',
+  AUTOPLAY: 'forkAutoplay', // fork: off by default, also where upstream's key holds 'true'
   VIDEO_LOOP: 'videoLoop',
   TRANSLATION_SERVICE_CONFIG_MAP: 'translationServiceConfigMap',
   MEDIA_UPLOAD_SERVICE_CONFIG_MAP: 'mediaUploadServiceConfigMap',

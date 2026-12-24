@@ -57,7 +57,9 @@ function makeCertificate() {
   }
 }
 
-export async function startLocalRelay() {
+/** `serve(req, res)` answers an HTTP request of the app to any host (a file, a
+ * fake API) and returns true; without it, or when it returns false: 404. */
+export async function startLocalRelay({ serve } = {}) {
   const events = new Map()
   const subs = new Map() // socket -> { host, filters: Map(subId -> filters) }
   const hosts = new Set() // the host names that the app asked for
@@ -104,6 +106,7 @@ export async function startLocalRelay() {
       })
       return res.end(JSON.stringify({ name: 'jumble e2e', supported_nips: [1, 11] }))
     }
+    if (serve?.(req, res)) return
     res.writeHead(404, { 'access-control-allow-origin': '*' })
     res.end()
   })

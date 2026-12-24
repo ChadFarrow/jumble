@@ -59,7 +59,7 @@ class LocalStorageService {
   private defaultZapComment: string = 'Zap!'
   private quickZap: boolean = false
   private accountFeedInfoMap: Record<string, TFeedInfo | undefined> = {}
-  private autoplay: boolean = true
+  private autoplay: boolean = false
   private videoLoop: boolean = false
   private translationServiceConfigMap: Record<string, TTranslationServiceConfig> = {}
   private mediaUploadServiceConfigMap: Record<string, TMediaUploadServiceConfig> = {}
@@ -278,7 +278,7 @@ class LocalStorageService {
       window.localStorage.getItem(StorageKey.ACCOUNT_FEED_INFO_MAP) ?? '{}'
     this.accountFeedInfoMap = JSON.parse(accountFeedInfoMapStr)
 
-    this.autoplay = window.localStorage.getItem(StorageKey.AUTOPLAY) !== 'false'
+    this.autoplay = window.localStorage.getItem(StorageKey.AUTOPLAY) === 'true'
     this.videoLoop = window.localStorage.getItem(StorageKey.VIDEO_LOOP) === 'true'
 
     const translationServiceConfigMapStr = window.localStorage.getItem(

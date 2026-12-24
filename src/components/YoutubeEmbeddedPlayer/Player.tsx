@@ -1,5 +1,5 @@
 import { getElectronBridge, isElectron } from '@/lib/platform'
-import { cn } from '@/lib/utils'
+import { cn, isPartiallyInViewport } from '@/lib/utils'
 import { YOUTUBE_PLAYER_ORIGIN, YOUTUBE_PLAYER_STATE, parseYouTubeMessage } from '@/lib/youtube'
 import { useUserPreferences } from '@/providers/UserPreferencesProvider'
 import mediaManager from '@/services/media-manager.service'
@@ -10,6 +10,7 @@ interface PlayerProps {
   videoId: string
   isShort: boolean
   className?: string
+  playOnReady?: boolean // fork, desktop only: the click that loaded the player also plays it
 }
 
 const wrapperClass = (isShort: boolean, className?: string) =>
@@ -188,7 +189,7 @@ WebPlayer.displayName = 'YoutubeWebPlayer'
 // Electron's app:// parent origin is rejected by YouTube (player error 153),
 // so its isolated player remains in a loopback-hosted shim. The shim is a
 // separate origin, sandboxed here, and has its own restrictive CSP.
-const ElectronPlayer = memo(({ videoId, isShort, className }: PlayerProps) => {
+const ElectronPlayer = memo(({ videoId, isShort, className, playOnReady }: PlayerProps) => {
   const { muteMedia, updateMuteMedia } = useUserPreferences()
   const [initSuccess, setInitSuccess] = useState(false)
   const [shimOrigin, setShimOrigin] = useState<string | null>(null)
@@ -258,6 +259,9 @@ const ElectronPlayer = memo(({ videoId, isShort, className }: PlayerProps) => {
       switch (data.type) {
         case 'ready':
           setInitSuccess(true)
+          if (playOnReady && wrapperRef.current && isPartiallyInViewport(wrapperRef.current)) {
+            mediaManager.play(proxy)
+          }
           break
         case 'state':
           updatePlayerState(data.state ?? YOUTUBE_PLAYER_STATE.UNSTARTED, proxy, stateRef)
@@ -282,7 +286,7 @@ const ElectronPlayer = memo(({ videoId, isShort, className }: PlayerProps) => {
       post('destroy')
       playerProxyRef.current = null
     }
-  }, [shimOrigin, videoId, updateMuteMedia])
+  }, [shimOrigin, videoId, playOnReady, updateMuteMedia])
 
   useEffect(() => {
     const wrapper = wrapperRef.current

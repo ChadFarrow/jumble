@@ -63,7 +63,7 @@ export function UserPreferencesProvider({ children }: { children: React.ReactNod
   const [notificationListStyle, setNotificationListStyle] = useState(
     storage.getNotificationListStyle()
   )
-  const [muteMedia, setMuteMedia] = useState(true)
+  const [muteMedia, setMuteMedia] = useState(false) // fork: upstream starts muted
   const [showLinkPreviews, setShowLinkPreviews] = useState(storage.getShowLinkPreviews())
   const [sidebarCollapse, setSidebarCollapse] = useState(storage.getSidebarCollapse())
   const [enableSingleColumnLayout, setEnableSingleColumnLayout] = useState(
