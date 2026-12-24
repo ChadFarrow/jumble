@@ -56,6 +56,8 @@ const YT_SHIM_HTML = `<!doctype html>
         playerVars: { mute: mute ? 1 : 0, playsinline: 1 },
         events: {
           onReady: function(){
+            // Fork: YouTube remembers a mute of an earlier session.
+            if (mute) player.mute(); else player.unMute();
             post({ type: 'ready' });
             setInterval(function(){
               if (!player || typeof player.isMuted !== 'function') return;

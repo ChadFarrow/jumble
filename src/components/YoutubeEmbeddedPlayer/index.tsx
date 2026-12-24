@@ -17,6 +17,7 @@ export default function YoutubeEmbeddedPlayer({
   const { autoLoadMedia } = useContentPolicy()
   const [display, setDisplay] = useState(autoLoadMedia || mustLoad)
   const { videoId, isShort } = useMemo(() => parseYoutubeUrl(url), [url])
+  const [clickedVideoId, setClickedVideoId] = useState<string | null>(null)
 
   useEffect(() => {
     if (autoLoadMedia || mustLoad) {
@@ -35,6 +36,7 @@ export default function YoutubeEmbeddedPlayer({
         onClick={(e) => {
           e.stopPropagation()
           setDisplay(true)
+          setClickedVideoId(videoId)
         }}
       >
         [{t('Click to load YouTube video')}]
@@ -42,7 +44,14 @@ export default function YoutubeEmbeddedPlayer({
     )
   }
 
-  return <Player videoId={videoId} isShort={isShort} className={className} />
+  return (
+    <Player
+      videoId={videoId}
+      isShort={isShort}
+      className={className}
+      playOnReady={clickedVideoId === videoId}
+    />
+  )
 }
 
 export function parseYoutubeUrl(url: string) {
